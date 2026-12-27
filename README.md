@@ -6,6 +6,7 @@ He starts from nothing every time you open it, and you watch fifty beginners at 
 The sliders under **Coach him** change what earns points, and he adapts while you watch.
 Last time's learner is kept: press **Carry on** to bring him back. This is still being worked on.
 
+- **To go back to the version before the sandbox tools:** open `versions/2-live-learning/index.html`.
 - **To go back to the cartoon man:** open `versions/1-cartoon-man/index.html`. That folder is a complete copy and is left alone.
 - **Trained walkers** are kept in `brains`. `walker-2.json` is the optional "Trained dummy" button. `walker-1.json`
   learned on an earlier, softer floor and falls more often on today's.
@@ -36,6 +37,7 @@ Edit the files in `src`, not `index.html`, then run `node tools/build.js`.
 | `src/evolution.js`, `src/training.js`, `src/trial.js` | Breeding, generations, and one attempt |
 | `src/crew.js` | Background helpers for "Learn faster" |
 | `src/story.js`, `src/memory.js` | Plain-English descriptions, and saving |
+| `src/sandbox.js` | The dummy you can poke, and the boxes, balls and ramps |
 | `src/drawing.js`, `src/game.js`, `src/page.html` | Pictures, buttons and page |
 
 `node tools/exam.js brains/walker-2.json` tests a saved walker on 100 new starts with no harness.

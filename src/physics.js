@@ -55,6 +55,7 @@
   const STIFFNESS = 14, MAX_JOINT_SPEED = 12;
 
   /* LEVELS — the ground, as a list of [x, y] points joined by straight lines. */
+  const WORLD = { gravity: 1, grip: 1 }; // the lab's own settings, 1 = normal
   const LEVELS = { flat: { ground: [[-60, 0], [400, 0]] } };
   function groundHeight(points, x) {
     for (let i = 1; i < points.length; i++) {
@@ -97,7 +98,8 @@
     constructor(opts = {}) {
       this.level = opts.level || LEVELS.flat;
       const rand = opts.rand || (() => 0.5), wob = a => (rand() * 2 - 1) * a;
-      const world = this.world = new pl.World({ gravity: V(0, -9.81), continuousPhysics: false });
+      this.lab = Object.assign({}, WORLD, opts.world); this.ramps = [];
+      const world = this.world = new pl.World({ gravity: V(0, -9.81 * this.lab.gravity), continuousPhysics: false });
       this.time = 0; this.unseen = !!opts.unseen; this.help = opts.help || 0; this.parts = {}; this.joints = {}; this.limp = false;
       this.targets = MOTORS.map(m => m.rest);
       this.touching = { heelL: 0, heelR: 0, toesL: 0, toesR: 0 };
@@ -107,11 +109,11 @@
       // The floor is solid, 3 m deep, so nothing can slip through it.
       for (let i = 1; i < this.level.ground.length; i++) {
         const p = this.level.ground[i - 1], q = this.level.ground[i];
-        this.ground.createFixture(new pl.Polygon([V(p[0], p[1] - SKIN), V(p[0], p[1] - 3), V(q[0], q[1] - 3), V(q[0], q[1] - SKIN)]), { friction: 1 });
+        this.ground.createFixture(new pl.Polygon([V(p[0], p[1] - SKIN), V(p[0], p[1] - 3), V(q[0], q[1] - 3), V(q[0], q[1] - SKIN)]), { friction: this.floorFriction() });
       }
 
       // Starting pose: standing, left foot slightly in front, a little different every time.
-      const lead = 1, angle = { pelvis: wob(0.03) }, place = { pelvis: [0, 1] };
+      const lead = 1, angle = { pelvis: wob(0.03) }, place = { pelvis: [opts.startX || 0, 1] };
       for (const l of LINKS) {
         const bend = l.rest + (l.motor ? wob(0.03) : 0) + (l.kind === 'hip' ? 0.12 * lead * (l.side === 'L' ? 1 : -1) : 0);
         const A = angle[l.a], p = place[l.a];
@@ -138,21 +140,38 @@
 
       const touch = (c, d) => {
         const fa = c.getFixtureA(), fb = c.getFixtureB();
-        const f = fa.getBody() === this.ground ? fb : fb.getBody() === this.ground ? fa : null;
-        if (!f) return;
+        // f = his part, on = what it touches. His feet can stand on anything; other parts on the floor or a ramp mean a fall.
+        const stands = b => b === this.ground || !!b.prop, f = stands(fa.getBody()) ? fb : stands(fb.getBody()) ? fa : null;
+        if (!f || stands(f.getBody())) return;
+        const on = (f === fa ? fb : fa).getBody();
         const part = f.getBody().getUserData(), side = part.slice(-1), zone = f.getUserData();
         if (part.startsWith('foot') || part.startsWith('toes')) { if (zone !== 'foot') this.touching[zone + side] += d; }
-        else if (d > 0 && !this.crashed) this.crashed = part;
+        else if (d > 0 && !this.crashed && (on === this.ground || on.prop.kind === 'ramp')) this.crashed = part;
       };
       world.on('begin-contact', c => touch(c, 1));
       world.on('end-contact', c => touch(c, -1));
+    }
+
+    /* Gravity and floor grip, both 1 = normal. Two surfaces share grip as the square root of their product, hence squared. */
+    floorFriction() { return this.lab.grip * this.lab.grip; }
+    setWorld(lab) {
+      Object.assign(this.lab, lab); this.world.setGravity(V(0, -9.81 * this.lab.gravity));
+      for (let f = this.ground.getFixtureList(); f; f = f.getNext()) f.setFriction(this.floorFriction());
+      this.refreshGrip();
+    }
+    refreshGrip() { for (let c = this.world.getContactList(); c; c = c.getNext()) c.resetFriction(); this.wake(); }
+    wake() { for (let b = this.world.getBodyList(); b; b = b.getNext()) if (b.isDynamic()) b.setAwake(true); }
+    surface(x) { // height of the floor, or of any ramp standing on it
+      let y = groundHeight(this.level.ground, x);
+      for (const r of this.ramps) { const u = (x - r.body.getPosition().x) / r.length + 0.5; if (u >= 0 && u <= 1) y = Math.max(y, u * r.height); }
+      return y;
     }
 
     lowest(name) { // height of a part's lowest point above the ground
       const b = this.parts[name]; let low = 1e9;
       for (const c of PARTS[name.replace(/[LR]$/, '')].shape) for (const i of [0, 3]) {
         const p = b.getWorldPoint(V(c[i], c[i + 1]));
-        low = Math.min(low, p.y - c[i + 2] - groundHeight(this.level.ground, p.x));
+        low = Math.min(low, p.y - c[i + 2] - this.surface(p.x));
       }
       return low;
     }
@@ -204,7 +223,7 @@
         return { x: f.getPosition().x, height: Math.min(this.lowest('foot' + s), this.lowest('toes' + s)), pitch: f.getAngle(), heel, toes, down: heel || toes, slide: slides.length ? Math.min(...slides) : 0 };
       };
       return {
-        time: this.time, hipX: hip.x, hipHeight: hip.y - groundHeight(this.level.ground, hip.x),
+        time: this.time, hipX: hip.x, hipHeight: hip.y - this.surface(hip.x),
         lean: torso.getAngle(), leanSpeed: torso.getAngularVelocity(), tilt: pelvis.getAngle(), vx: v.x, vy: v.y,
         angles: MOTORS.map(m => this.joints[m.name].getJointAngle()), speeds: MOTORS.map(m => this.joints[m.name].getJointSpeed()),
         feet: [foot('L'), foot('R')], crashed: this.crashed,
@@ -214,5 +233,5 @@
     looseness() { let w = 0; for (const n in this.joints) { const j = this.joints[n], a = j.getAnchorA(), b = j.getAnchorB(); w = Math.max(w, Math.hypot(a.x - b.x, a.y - b.y)); } return w; }
   }
 
-  CM.Physics = { STEP, PX, PARTS, JOINTS, LINKS, MOTORS, LEVELS, Ragdoll, groundHeight, sides };
+  CM.Physics = { STEP, SKIN, WORLD, PX, PARTS, JOINTS, LINKS, MOTORS, LEVELS, Ragdoll, groundHeight, sides };
 })(globalThis.CM = globalThis.CM || {});

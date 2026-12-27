@@ -21,8 +21,8 @@
   }
 
   class Trial {
-    constructor(genes, seed, challenge = CHALLENGES.walk, help = 0, unseen = false, coach) {
-      this.body = new CM.Physics.Ragdoll({ level: challenge.level, push: challenge.push, help, unseen, rand: randomiser(seed) });
+    constructor(genes, seed, challenge = CHALLENGES.walk, help = 0, unseen = false, coach, world) {
+      this.body = new CM.Physics.Ragdoll({ level: challenge.level, push: challenge.push, help, unseen, world, rand: randomiser(seed) });
       this.brain = new CM.Brain(genes);
       this.scorer = challenge.scorer(help, coach);
       this.sense = this.body.sense();

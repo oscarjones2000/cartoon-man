@@ -56,6 +56,25 @@
     }
     g.fill();
   }
+  /* Part-way between two moments, so that slow motion is smooth. Both ends are exact physics. */
+  const between = (a, b, k) => ({ x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, angle: a.angle + (b.angle - a.angle) * k });
+  const placeOf = body => { const p = body.getPosition(); return { x: p.x, y: p.y, angle: body.getAngle() }; };
+  function shown(now, before, k) { if (!before) return now; const o = {}; for (const n in now) o[n] = between(before[n], now[n], k); return o; }
+  function drawProp(g, p, k) {
+    const at = p.before ? between(p.before, placeOf(p.body), k) : placeOf(p.body), fill = p.colour === 'orange' ? ORANGE : '#fff', ring = CM.Props.outline(p);
+    g.save(); g.translate(at.x, at.y); g.rotate(at.angle); g.lineJoin = 'round'; g.beginPath();
+    if (ring) { ring.forEach(q => g.lineTo(q[0], q[1])); g.closePath(); } else g.arc(0, 0, p.r, 0, TAU);
+    g.fillStyle = fill; g.fill(); g.clip(); g.strokeStyle = INK; g.lineWidth = LINE * 2; g.stroke(); // the outline stays inside the solid shape
+    if (!ring) { g.lineWidth = LINE * 0.8; g.beginPath(); g.moveTo(-p.r, 0); g.lineTo(p.r, 0); g.stroke(); } // a seam, so you can see it roll
+    g.restore();
+  }
+  function drawArrow(g, [x1, y1, x2, y2]) {
+    const a = Math.atan2(y2 - y1, x2 - x1), len = Math.hypot(x2 - x1, y2 - y1); if (len < 0.03) return;
+    g.strokeStyle = g.fillStyle = '#c2410c'; g.lineWidth = 0.025; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2 - 0.05 * Math.cos(a), y2 - 0.05 * Math.sin(a)); g.stroke();
+    g.beginPath(); g.moveTo(x2, y2); for (const d of [2.6, -2.6]) g.lineTo(x2 + 0.1 * Math.cos(a + d), y2 + 0.1 * Math.sin(a + d)); g.closePath(); g.fill();
+  }
+
   /* The training harness: a cable from the ceiling to his back. Paler as it helps less. */
   function drawHarness(g, pose, help, top) {
     const t = pose.torso, x = t.x - 163 * PX * Math.sin(t.angle), y = t.y + 163 * PX * Math.cos(t.angle);
@@ -75,6 +94,8 @@
   /* ---------- The lab ---------- */
   class Stage {
     constructor(canvas) { this.canvas = canvas; this.camX = 0.6; this.lanes = new Map(); }
+    /* Where in the lab is this point of the screen? */
+    toLab(px, py) { const v = this.view; return v ? [v.camX + (px - v.w / 2) / v.scale, (v.floor - py) / v.scale] : [0, 0]; }
     draw(scene) { const { g, w, h } = fit(this.canvas); this._scene(g, w, h, this, scene); }
 
     /* Several dummies side by side, each in his own window with his own camera. runners: [{ trial, title, note }] */
@@ -96,11 +117,12 @@
       return { rows, cols: Math.ceil(n / rows) };
     }
 
-    _scene(g, w, h, cam, { trials, star: lead, ghosts, dt, level, ahead = 0.25, floorShare = 0.16 }) {
-      const floor = h - Math.max(h * floorShare, floorShare > 0.1 && h > 380 ? 104 : 30), scale = Math.min(floor / 2.32, w / 2.2);
-      const want = lead ? lead.sense.hipX + ahead : 0.6;
+    _scene(g, w, h, cam, { trials, star: lead, ghosts, dt, level, ahead = 0.25, floorShare = 0.16, floorPx, blend = 1, arrow, hold }) {
+      const floor = h - (floorPx ? Math.min(floorPx, h * 0.45) : Math.max(h * floorShare, floorShare > 0.1 && h > 380 ? 104 : 30)), scale = Math.min(floor / 2.32, w / 2.2);
+      const pose = lead && shown(lead.body.pose(), lead.before, blend), want = hold ? cam.camX : pose ? pose.pelvis.x + ahead : 0.6;
       cam.camX += (want - cam.camX) * (Math.abs(want - cam.camX) > 6 ? 1 : 1 - Math.exp(-dt * 6));
-      const camX = cam.camX, sx = x => w / 2 + (x - camX) * scale, a = camX - w / 2 / scale, b = camX + w / 2 / scale, pts = level.ground;
+      const camX = cam.camX; cam.view = { camX, scale, floor, w };
+      const sx = x => w / 2 + (x - camX) * scale, a = camX - w / 2 / scale, b = camX + w / 2 / scale, pts = level.ground;
 
       // wall and grid: the squares are a quarter of a metre and fixed to the lab, so any sliding would show
       g.fillStyle = WALL; g.fillRect(0, 0, w, h); g.strokeStyle = GRID; g.lineWidth = Math.max(1, scale * 0.007);
@@ -113,9 +135,11 @@
       g.beginPath(); g.moveTo(pts[0][0], -9); for (const p of pts) g.lineTo(p[0], p[1]); g.lineTo(pts[pts.length - 1][0], -9); g.closePath(); g.fillStyle = FLOOR; g.fill();
       if (ghosts) for (const t of trials) if (t !== lead && t.sense.hipX > a - 1 && t.sense.hipX < b + 1) { g.globalAlpha = t.done ? 0.07 : 0.17; drawGhost(g, t.body.pose()); }
       g.globalAlpha = 1;
-      if (lead) { const pose = lead.body.pose(); if (lead.body.help > 0 && !lead.body.limp) drawHarness(g, pose, lead.body.help, floor / scale); drawDummy(g, pose); }
+      if (lead && lead.props) for (const p of lead.props) drawProp(g, p, blend);
+      if (lead) { if (lead.body.help > 0 && !lead.body.limp) drawHarness(g, pose, lead.body.help, floor / scale); drawDummy(g, pose); }
       // the floor line sits just below floor level, so shoes rest on top of it
       g.beginPath(); pts.forEach((p, i) => (i ? g.lineTo(p[0], p[1] - 0.006) : g.moveTo(p[0], p[1] - 0.006))); g.strokeStyle = INK; g.lineWidth = 0.012; g.stroke();
+      if (arrow) drawArrow(g, arrow);
       g.restore();
 
       g.font = '600 12px ' + FONT; g.textAlign = 'center'; g.textBaseline = 'top'; g.fillStyle = '#6a6f7b';
@@ -181,5 +205,5 @@
     return { point: p, x: X(p) };
   }
 
-  CM.Drawing = { Stage, drawBrain, drawGraph };
+  CM.Drawing = { Stage, placeOf, drawBrain, drawGraph };
 })(globalThis.CM);

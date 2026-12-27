@@ -1,11 +1,11 @@
 /* TRAINING — runs one generation after another. The lab and the graphics-free proof both use this exact file.
-   A "job" is one attempt: { genes, seed, help, coach }. Whoever runs the jobs (this page or its background helpers),
+   A "job" is one attempt: { genes, seed, help, coach, world }. Whoever runs the jobs (this page or its background helpers),
    the results are the same. */
 (function (CM) {
   'use strict';
   const RECHECKS = 5; // fresh, unaided runs a would-be champion is judged on, so one lucky run cannot make him "the best"
   const PATIENCE = 100; // a family still taking no more than a step or two on the full harness after this many generations gives way to a new one
-  const run = (job, challenge) => new CM.Trial(job.genes, job.seed, challenge, job.help, true, job.coach).run();
+  const run = (job, challenge) => new CM.Trial(job.genes, job.seed, challenge, job.help, true, job.coach, job.world).run();
 
   class Training {
     constructor(seed, challenge = CM.CHALLENGES.walk, settings) {
@@ -17,6 +17,7 @@
       this.story = []; // the best walker so far, remembered at each milestone generation
       this.finds = []; this.seenFinds = {}; // discoveries, in the order he made them
       this.coach = Object.assign({}, CM.Scoring.COACH); this.rejudge = false;
+      this.world = Object.assign({}, CM.Physics.WORLD); // the lab's gravity and grip: everyone practises in the same lab
       this.familyBegan = 1; this.familyBest = 0;
       this.seed = this.newSeed();
     }
@@ -24,7 +25,7 @@
     newSeed() { return Math.floor(this.seeds() * 1e9); }
 
     /* Everyone in a generation gets the same starting wobble, so it is a fair race. */
-    jobs() { return this.evo.population.map(genes => ({ genes, seed: this.seed, help: this.help, coach: this.coach })); }
+    jobs() { return this.evo.population.map(genes => ({ genes, seed: this.seed, help: this.help, coach: this.coach, world: this.world })); }
 
     /* The generation's top man has to repeat it, always WITHOUT the harness, before he can be called the best. */
     checks(results) {
@@ -35,10 +36,12 @@
       if (this.best && !this.help && !this.judging && results[top].score <= this.best.score) return [];
       return [...this.recheck(this.evo.population[top]), ...old];
     }
-    recheck(genes) { return Array.from({ length: RECHECKS }, () => ({ genes, seed: this.newSeed(), help: 0, coach: this.coach })); }
+    recheck(genes) { return Array.from({ length: RECHECKS }, () => ({ genes, seed: this.newSeed(), help: 0, coach: this.coach, world: this.world })); }
 
     /* Change what gets rewarded. The family is kept, but shaken up a little so that it can move. */
     setCoach(coach) { this.coach = Object.assign({}, this.coach, coach); this.rejudge = this.stirNext = true; }
+
+    setWorld(world) { this.world = Object.assign({}, this.world, world); this.rejudge = this.stirNext = true; }
 
     /* Everyone has had a turn: write it down, pick the champion, breed the next lot. */
     absorb(results, runs) {
@@ -70,11 +73,12 @@
     save() {
       const b = this.best;
       return {
-        generation: b.generation, score: b.score, distance: b.distance, reached: this.generation, record: this.record, help: this.help, familyBegan: this.familyBegan, history: this.history, coach: this.coach, finds: this.finds, genes: Array.from(b.genes),
+        generation: b.generation, score: b.score, distance: b.distance, reached: this.generation, record: this.record, help: this.help, familyBegan: this.familyBegan, history: this.history, coach: this.coach, world: this.world, finds: this.finds, genes: Array.from(b.genes),
         ability: b.ability, family: this.evo.save(), story: this.story.map(c => Object.assign({}, c, { genes: Array.from(c.genes) })),
       };
     }
     restore(d) {
+      if (d.world) this.world = Object.assign({}, d.world);
       if (d.family) this.evo.resume(d.family, d.reached); else this.evo.startFrom(d.genes, d.reached);
       this.best = { genes: Float64Array.from(d.genes), score: d.score, distance: d.distance, generation: d.generation, ability: d.ability || CM.Story.abilityFrom(this.recheck(d.genes).map(j => run(j, this.challenge))) };
       this.story = d.story || []; this.finds = d.finds || []; for (const f of this.finds) if (f.key) this.seenFinds[f.key] = true;

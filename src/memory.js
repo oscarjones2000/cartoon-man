@@ -10,6 +10,7 @@
   const chapter = c => !!c && whole(c.generation) && whole(c.from) && genes(c.genes) && ability(c.ability);
 
   const coach = c => !!c && Object.keys(CM.Scoring.COACH).every(k => num(c[k]) && c[k] >= 0 && c[k] <= 1);
+  const world = w => !!w && num(w.gravity) && w.gravity >= 0.1 && w.gravity <= 2 && num(w.grip) && w.grip >= 0.05 && w.grip <= 1.5;
   const find = f => !!f && whole(f.generation) && typeof f.text === 'string' && f.text.length < 200;
 
   /* Returns the data if it really is one of his brains, otherwise null. Brains from the
@@ -17,7 +18,7 @@
   function check(d) {
     const ok = d && d.kind === KIND && d.version === VERSION && genes(d.genes) && [d.generation, d.reached].every(whole) && [d.score, d.distance, d.record, d.help].every(num)
       && Array.isArray(d.history) && d.history.every(p => p && whole(p.generation) && [p.best, p.average, p.score].every(num))
-      && (d.ability == null || ability(d.ability)) && (d.family == null || family(d.family)) && (d.coach == null || coach(d.coach)) && (d.finds == null || (Array.isArray(d.finds) && d.finds.every(find))) && (d.story == null || (Array.isArray(d.story) && d.story.every(chapter)));
+      && (d.ability == null || ability(d.ability)) && (d.family == null || family(d.family)) && (d.coach == null || coach(d.coach)) && (d.world == null || world(d.world)) && (d.finds == null || (Array.isArray(d.finds) && d.finds.every(find))) && (d.story == null || (Array.isArray(d.story) && d.story.every(chapter)));
     return ok ? d : null;
   }
   const pack = training => JSON.stringify(Object.assign({ kind: KIND, version: VERSION }, training.save()));
