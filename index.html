@@ -780,7 +780,7 @@ globalThis.CM = { planck: globalThis.planck };
     }
   }
 
-  CM.Sandbox = Sandbox; CM.Lesson = Lesson; CM.Props = { outline, build, distanceTo: distanceToProp, pickPart };
+  CM.Sandbox = Sandbox; CM.Lesson = Lesson; CM.Props = { outline, build, put, distanceTo: distanceToProp, pickPart };
 })(globalThis.CM);
 
 </script>
@@ -1593,7 +1593,7 @@ globalThis.CM = { planck: globalThis.planck };
   function draw(dt) {
     const star = view === 'crowd' ? lead : view === 'story' ? race[race.length - 1].trial : solo;
     if (view === 'story') stage.drawLanes({ runners: race.map(r => ({ trial: r.trial, title: r.title, note: laneNote(r.trial) })), dt, level: challenge.level });
-    else stage.draw({ trials: crowd.trials, star, ghosts: view === 'crowd', dt, level: challenge.level, floorPx: 70, blend: paused ? 1 : Math.min(1, owed / STEP), arrow: hand && hand.arrow, hold: !!hand, plans: [...(view === 'crowd' ? plans() : []), ...ghost()] });
+    else stage.draw({ trials: crowd.trials, star, ghosts: view === 'crowd', dt, level: challenge.level, floorPx: 70, blend: paused ? 1 : Math.min(1, owed / STEP), arrow: hand && hand.arrow, hold: !!hand || (paused && looking), plans: [...(view === 'crowd' ? plans() : []), ...ghost()] });
     $('clear').disabled = !training.items.length; press('fixed', training.fixed);
     if (performance.now() > noteUntil) $('message').hidden = true;
     const { best, story, history, generation } = training;
@@ -1681,21 +1681,43 @@ globalThis.CM = { planck: globalThis.planck };
     for (const t of crowd.trials) if (!t.done) { const body = t.body.parts[part], k = Math.min(1, 200 * Math.min(1, body.getMass() / 3) / (Math.hypot(ix, iy) || 1)); crowd.shoves.push({ body, at: body.getLocalCenter(), fx: ix * k * 10, fy: iy * k * 10, left: 12 }); }
     training.shoved(ix);
   }
-  function restart() { crowd.shoves = []; gather(); } // everyone back to the start line, so all see the change together
+  /* Everyone back to the start line, so all meet the change together. While paused the picture stays frozen: the change
+     shows at once, and they line up again when you press Play. */
+  function restart() {
+    crowd.shoves = []; if (!paused) return gather();
+    crowd.stale = true; const b = lead.body;
+    for (const p of [...b.props]) b.world.destroyBody(p.body);
+    b.props.length = 0; if (b.ramps) b.ramps.length = 0;
+    for (const i of training.items) CM.Props.put(b, CM.Props.build(i, 1));
+  }
   const canvas = $('stage');
   function where(e) { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
+  let looking = false; // paused, and you have slid the view along to look at another part of the floor
+  const look = x => { looking = true; stage.camX = Math.max(-1, Math.min(15, x)); };
   function moveHand() { // the lab scrolls under your finger, so work out afresh where it is pointing
-    if (!hand) return; const [x, y] = stage.toLab(...hand.at);
-    if (hand.kind === 'move') hand.x = Math.max(1.2, Math.min(15, x + hand.offset));
+    if (!hand) return; if (hand.kind === 'look') return look(hand.cam - (hand.at[0] - hand.from) / stage.view.scale);
+    const [x, y] = stage.toLab(...hand.at);
+    if (hand.kind === 'move') { hand.x = Math.max(1.2, Math.min(15, x + hand.offset)); if (hand.prop) hand.prop.body.setPosition({ x: hand.x, y: hand.home.y }); }
     else if (hand.kind === 'grab') solo.drag(x, y);
     else { const b = hand.hit.body.getWorldPoint(hand.spot); hand.arrow = [b.x, b.y, b.x + x - hand.from[0], b.y + y - hand.from[1]]; }
   }
   function dropHand() { if (hand && hand.kind === 'grab' && solo) { const p = solo.held && solo.held.prop; if (p && p.kind) training.moveItem(p.id, p.body.getPosition().x); solo.release(); } hand = null; canvas.classList.remove('holding'); }
   canvas.onpointerdown = e => {
     if (hand || view === 'story' || e.button > 0) return;
-    if (paused) return say('Press Play first: nothing can move while the lab is paused.');
     const at = where(e), [x, y] = stage.toLab(...at), slack = e.pointerType === 'touch' ? 0.12 : 0.05;
     if (KINDS.includes(tool)) return place(tool, x);
+    if (paused && tool === 'grab' && !(view === 'crowd' ? pickItem(x, y, slack) : solo.pick(x, y, slack, true))) { // nothing there: slide the view along the floor
+      looking = true; hand = { kind: 'look', at, id: e.pointerId, from: at[0], cam: stage.camX };
+      try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* the pointer has already gone */ }
+      canvas.classList.add('holding'); return;
+    }
+    if (paused && tool === 'push') return say('Press Play first: nobody can be pushed while the lab is paused.');
+    if (paused && tool === 'grab' && view !== 'crowd') { // slide an object along while everything else stands still
+      const hit = solo.pick(x, y, slack, true);
+      const p = hit.prop, from = p.body.getPosition(); hand = { kind: 'move', at, id: e.pointerId, item: p.id, prop: p, home: { x: from.x, y: from.y }, x: from.x, offset: from.x - x };
+      try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* the pointer has already gone */ }
+      canvas.classList.add('holding'); return;
+    }
     if (view === 'crowd') {
       const item = pickItem(x, y, slack);
       if (tool === 'remove') { if (item) { training.removeItem(item.id); restart(); } else say('Tap a box, ball or ramp to remove it.'); return; }
@@ -1713,10 +1735,10 @@ globalThis.CM = { planck: globalThis.planck };
     canvas.classList.add('holding');
   };
   const nearest = (x, y) => { let best = [x, y]; for (let r = 0.02; r <= 0.14; r += 0.02) for (let a = 0; a < 12; a++) { const q = [x + r * Math.cos(a * 0.5236), y + r * Math.sin(a * 0.5236)]; if (solo.pick(...q, 0.01)) return q; } return best; };
-  canvas.onpointermove = e => { hover = where(e); if (hand && e.pointerId === hand.id) hand.at = where(e); };
+  canvas.onpointermove = e => { hover = where(e); if (hand && e.pointerId === hand.id) { hand.at = where(e); if (hand.kind === 'move' || hand.kind === 'look') moveHand(); } };
   canvas.onpointerup = e => {
     if (!hand || e.pointerId !== hand.id) return;
-    if (hand.kind === 'move') { hand.at = where(e); moveHand(); const { item, x } = hand; dropHand(); if (!training.moveItem(item, x)) say('There is no room there. Leave a gap, and keep clear of the start line.'); restart(); return; }
+    if (hand.kind === 'move') { hand.at = where(e); moveHand(); const { item, x, prop, home } = hand; dropHand(); if (!training.moveItem(item, x)) { say('There is no room there. Leave a gap, and keep clear of the start line.'); if (prop) prop.body.setPosition(home); } if (view === 'crowd') restart(); return; }
     if (hand.kind === 'push') {
       hand.at = where(e); moveHand(); const [x1, y1, x2, y2] = hand.arrow; let ix = (x2 - x1) * 200, iy = (y2 - y1) * 200;
       if (Math.hypot(ix, iy) < 12) { ix = x1 < hand.hit.body.getWorldCenter().x ? 60 : -60; iy = 0; } // a quick tap: a nudge away from the side you tapped
@@ -1725,7 +1747,7 @@ globalThis.CM = { planck: globalThis.planck };
     dropHand();
   };
   canvas.onpointercancel = dropHand;
-  canvas.onkeydown = e => { const way = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!way || paused || view === 'story') return; e.preventDefault(); if (view === 'crowd') return shoveAll('torso', way * 60, 0); const b = solo.body.parts.torso, c = b.getWorldCenter(); solo.push({ body: b }, c.x, c.y, way * 60, 0); training.shoved(way * 60); };
+  canvas.onkeydown = e => { const way = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!way || view === 'story') return; e.preventDefault(); if (paused) return look(stage.camX + way * 0.5); if (view === 'crowd') return shoveAll('torso', way * 60, 0); const b = solo.body.parts.torso, c = b.getWorldCenter(); solo.push({ body: b }, c.x, c.y, way * 60, 0); training.shoved(way * 60); };
 
   const KINDS = ['box', 'ball', 'ramp'], TOOLS = ['grab', 'push', 'remove', ...KINDS];
   let boxSize = 0.2, hover = null;
@@ -1773,7 +1795,7 @@ globalThis.CM = { planck: globalThis.planck };
   const press = (id, on) => $(id).setAttribute('aria-pressed', String(on));
   function say(text, bad) { $('message').hidden = false; $('message').textContent = text; $('message').className = bad ? 'bad' : ''; noteUntil = performance.now() + (bad ? 12000 : 6000); }
   function setView(next) {
-    dropHand(); solo = null;
+    dropHand(); solo = null; looking = false;
     view = next; owed = 0; noteUntil = 0;
     $('crowd').textContent = view === 'crowd' ? 'Watch the best one' : 'Watch all 50'; press('trained', view === 'trained'); press('life', view === 'story');
     $('lab').classList.toggle('story', view === 'story'); $('unlife').hidden = view !== 'story'; $('sizer').hidden = view === 'story' || tool !== 'box';
@@ -1783,7 +1805,7 @@ globalThis.CM = { planck: globalThis.planck };
   const toggle = name => () => setView(view === name ? 'crowd' : name);
   $('crowd').onclick = () => setView(view === 'crowd' ? 'best' : 'crowd'); $('trained').onclick = toggle('trained'); $('life').onclick = () => { setView('story'); }; $('unlife').onclick = () => setView('crowd');
   $('trained').hidden = !builtIn;
-  $('pause').onclick = () => { paused = !paused; $('pause').textContent = paused ? 'Play' : 'Pause'; press('pause', paused); if (fast && !paused) practise(); };
+  $('pause').onclick = () => { paused = !paused; looking = false; if (paused) say('Paused. You can still add, move and remove things. With Grab, drag the background to look further along.'); if (!paused) { dropHand(); if (crowd.stale) gather(); } $('pause').textContent = paused ? 'Play' : 'Pause'; press('pause', paused); if (fast && !paused) practise(); };
   $('fixed').onclick = () => { training.setFixed(!training.fixed); if (view === 'crowd') restart(); else startSolo(); };
   $('reset').onclick = () => {
     if (!resetArmed) { resetArmed = performance.now() + 4000; $('reset').textContent = 'Forget it all?'; return say('Press again to wipe everything he has learned. Save to a file first if you want to keep it.'); }

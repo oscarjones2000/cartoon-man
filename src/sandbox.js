@@ -154,5 +154,5 @@
     }
   }
 
-  CM.Sandbox = Sandbox; CM.Lesson = Lesson; CM.Props = { outline, build, distanceTo: distanceToProp, pickPart };
+  CM.Sandbox = Sandbox; CM.Lesson = Lesson; CM.Props = { outline, build, put, distanceTo: distanceToProp, pickPart };
 })(globalThis.CM);
