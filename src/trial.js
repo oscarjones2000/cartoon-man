@@ -24,8 +24,10 @@
     constructor(genes, seed, challenge = CHALLENGES.walk, help = 0, unseen = false, coach, world, lesson = null, keep = {}) {
       this.body = new CM.Physics.Ragdoll({ level: challenge.level, push: challenge.push, help, unseen, world, rand: randomiser(seed) });
       if (lesson) this.lesson = new CM.Lesson(this.body, lesson, seed);
-      this.brain = new CM.Brain(genes);
+
       this.scorer = challenge.scorer(help, coach); this.scorer.keep = keep; // habits he has learned and should not lose
+      this.scorer.hurdles = this.props.filter(p => p.fixed).map(p => { const half = p.kind === 'ramp' ? p.length / 2 : p.kind === 'ball' ? p.r : p.size / 2; return { from: p.x - half, to: p.x + half, high: p.kind === 'ramp' ? p.height : 2 * half, lift: 0, foot: 0, past: 0 }; });
+      this.brain = new CM.Brain(genes);
       this.sense = this.body.sense();
       this.tick = 0;
     }

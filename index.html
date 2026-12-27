@@ -476,7 +476,8 @@ globalThis.CM = { planck: globalThis.planck };
     slideAllowance: 0.4,      // metres he may travel past his last real step before ground stops counting
     fallLean: 1.0, minHipHeight: 0.55, // leaning or sinking further than this is a fall
     minAirTime: 0.1, minLift: 0.015, minStride: 0.15, maxStride: 0.8, // what counts as a real step
-    points: { stepMetre: 10, metre: 2, uprightSecond: 0.3, nextStep: 4 }, // nextStep: part credit for a step he has started but not finished
+    points: { stepMetre: 10, metre: 6, uprightSecond: 0.3, nextStep: 4 }, // nextStep: part credit for a step he has started but not finished
+    over: { lift: 10, foot: 10, past: 30 }, // getting over something: foot up to its height, a foot on or beyond it, his whole body past it
     fall: 0.6,                // falling over, or standing still, keeps this much of the score
     hop: 1, skid: 1,          // mild, fixed marks off for leaping and for skating on his feet
     beginnersLetOff: 0.8,     // on the full harness he is let off most of the marks off; standards rise as it loosens
@@ -563,6 +564,7 @@ globalThis.CM = { planck: globalThis.planck };
         g.wasDown = f.down;
       }
 
+      this._hurdles(s);
       this.upright += dt * Math.max(0, 1 - Math.abs(s.lean) / 0.5);
       this.tall += dt * share(s.hipHeight, 0.6, 0.84);
       if (!s.feet[0].down && !s.feet[1].down) this.flight += dt;
@@ -576,9 +578,25 @@ globalThis.CM = { planck: globalThis.planck };
       if (s.time >= r.maxSeconds) { this.finished = true; this.reason = 'finished his turn'; this.ending = 'finished'; }
     }
 
+    /* Without this, a box is a wall: everyone who reaches it scores the same, so nobody learns what helps.
+       hurdles: [{ from, to, high }], where each fixed object starts and ends, and how high it is. */
+    _hurdles(s) {
+      for (const h of this.hurdles || []) {
+        if (h.past || s.hipX < h.from - 0.8) continue;
+        const was = h.lift + h.foot;
+        for (const f of s.feet) {
+          if (f.x > h.from - 0.4 && f.x < h.to) h.lift = Math.max(h.lift, share(f.height, 0.02, h.high + 0.03));
+          if (f.down && f.x > h.from) h.foot = 1;
+        }
+        if (Math.min(s.hipX, s.feet[0].x, s.feet[1].x) > h.to) { h.past = h.lift = h.foot = 1; this.stepped = Math.max(this.stepped, h.to - this.startX); } // ground past it counts, however he got over
+        if (h.lift + h.foot > was + 0.05 || h.past) this.progressAt = s.time; // still getting somewhere
+      }
+    }
+
     result() {
+      const o = this.r.over, over = (this.hurdles || []).reduce((a, h) => a + o.lift * h.lift + o.foot * h.foot + o.past * h.past, 0);
       const p = this.r.points, k = this.r, c = this.coach, secs = Math.max(0.1, this.time);
-      const earned = { steps: p.stepMetre * this.earned, distance: p.metre * Math.min(this.distance, this.topSpeed * this.time), upright: p.uprightSecond * this.upright, nextStep: p.nextStep * this.trying };
+      const earned = { steps: p.stepMetre * this.earned, distance: p.metre * Math.min(this.distance, this.topSpeed * this.time), upright: p.uprightSecond * this.upright, nextStep: p.nextStep * this.trying, over };
       const kept = {
         smooth: 1 / (1 + 1.2 * c.energy * this.jerk / Math.max(1, this.ticks) * 10), // jerky commands
         calm: 1 / (1 + (0.02 + 0.1 * c.energy) * c.energy * this.effort / secs),                 // thrashing about
@@ -794,8 +812,10 @@ globalThis.CM = { planck: globalThis.planck };
     constructor(genes, seed, challenge = CHALLENGES.walk, help = 0, unseen = false, coach, world, lesson = null, keep = {}) {
       this.body = new CM.Physics.Ragdoll({ level: challenge.level, push: challenge.push, help, unseen, world, rand: randomiser(seed) });
       if (lesson) this.lesson = new CM.Lesson(this.body, lesson, seed);
-      this.brain = new CM.Brain(genes);
+
       this.scorer = challenge.scorer(help, coach); this.scorer.keep = keep; // habits he has learned and should not lose
+      this.scorer.hurdles = this.props.filter(p => p.fixed).map(p => { const half = p.kind === 'ramp' ? p.length / 2 : p.kind === 'ball' ? p.r : p.size / 2; return { from: p.x - half, to: p.x + half, high: p.kind === 'ramp' ? p.height : 2 * half, lift: 0, foot: 0, past: 0 }; });
+      this.brain = new CM.Brain(genes);
       this.sense = this.body.sense();
       this.tick = 0;
     }
