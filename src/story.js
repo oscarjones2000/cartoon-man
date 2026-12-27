@@ -33,6 +33,10 @@
     return start + `can manage ${steps(a.steps)}, then ${ends}`;
   }
 
+  const LESSONS = {
+    shove: { name: 'Being shoved', done: 'At least half the crowd now stays up through your shoves' }, ramp: { name: 'Walking over ramps', done: 'At least half the crowd now gets over your ramps' },
+    box: { name: 'Boxes in his way', done: 'At least half the crowd now gets past your boxes' }, ball: { name: 'Balls underfoot', done: 'At least half the crowd now copes with your balls' },
+  };
   /* Things worth shouting about the first time they happen. */
   const FIRSTS = [
     ['step1', r => r.steps >= 1, 'First step'], ['step3', r => r.steps >= 3, 'First three steps in a row'], ['step6', r => r.steps >= 6, 'First six steps in a row'],
@@ -55,5 +59,5 @@
     return [];
   }
 
-  CM.Story = { discoveries, loosened, isMilestone, abilityFrom, describe, ENDINGS };
+  CM.Story = { LESSONS, discoveries, loosened, isMilestone, abilityFrom, describe, ENDINGS };
 })(globalThis.CM);

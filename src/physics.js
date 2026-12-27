@@ -98,7 +98,7 @@
     constructor(opts = {}) {
       this.level = opts.level || LEVELS.flat;
       const rand = opts.rand || (() => 0.5), wob = a => (rand() * 2 - 1) * a;
-      this.lab = Object.assign({}, WORLD, opts.world); this.ramps = [];
+      this.lab = Object.assign({}, WORLD, opts.world); this.props = []; this.ramps = []; // objects in the lab; see sandbox.js
       const world = this.world = new pl.World({ gravity: V(0, -9.81 * this.lab.gravity), continuousPhysics: false });
       this.time = 0; this.unseen = !!opts.unseen; this.help = opts.help || 0; this.parts = {}; this.joints = {}; this.limp = false;
       this.targets = MOTORS.map(m => m.rest);
@@ -140,13 +140,13 @@
 
       const touch = (c, d) => {
         const fa = c.getFixtureA(), fb = c.getFixtureB();
-        // f = his part, on = what it touches. His feet can stand on anything; other parts on the floor or a ramp mean a fall.
+        // f = his part, on = what it touches. His feet can stand on anything; other parts on the floor, or his body on a ramp, mean a fall.
         const stands = b => b === this.ground || !!b.prop, f = stands(fa.getBody()) ? fb : stands(fb.getBody()) ? fa : null;
         if (!f || stands(f.getBody())) return;
         const on = (f === fa ? fb : fa).getBody();
         const part = f.getBody().getUserData(), side = part.slice(-1), zone = f.getUserData();
         if (part.startsWith('foot') || part.startsWith('toes')) { if (zone !== 'foot') this.touching[zone + side] += d; }
-        else if (d > 0 && !this.crashed && (on === this.ground || on.prop.kind === 'ramp')) this.crashed = part;
+        else if (d > 0 && !this.crashed && (on === this.ground || (on.prop.kind === 'ramp' && /^(head|torso|pelvis)$/.test(part)))) this.crashed = part;
       };
       world.on('begin-contact', c => touch(c, 1));
       world.on('end-contact', c => touch(c, -1));
@@ -165,6 +165,13 @@
       let y = groundHeight(this.level.ground, x);
       for (const r of this.ramps) { const u = (x - r.body.getPosition().x) / r.length + 0.5; if (u >= 0 && u <= 1) y = Math.max(y, u * r.height); }
       return y;
+    }
+
+    /* His eyes: how much higher (or lower) things are this far ahead than the floor he is on. */
+    look(ahead) {
+      const from = this.parts.pelvis.getPosition().x, here = this.surface(from), x = from + ahead; let y = this.surface(x);
+      for (const p of this.props) if (p.kind !== 'ramp') { const at = p.body.getPosition(), half = p.r || p.size * 0.6; if (Math.abs(at.x - x) < half + 0.1) y = Math.max(y, at.y + (p.r || p.size / 2)); }
+      return y - here;
     }
 
     lowest(name) { // height of a part's lowest point above the ground
@@ -226,6 +233,7 @@
         time: this.time, hipX: hip.x, hipHeight: hip.y - this.surface(hip.x),
         lean: torso.getAngle(), leanSpeed: torso.getAngularVelocity(), tilt: pelvis.getAngle(), vx: v.x, vy: v.y,
         angles: MOTORS.map(m => this.joints[m.name].getJointAngle()), speeds: MOTORS.map(m => this.joints[m.name].getJointSpeed()),
+        eyes: this.props.length ? [this.look(0.4), this.look(0.8)] : [0, 0],
         feet: [foot('L'), foot('R')], crashed: this.crashed,
       };
     }

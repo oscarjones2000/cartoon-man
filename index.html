@@ -31,6 +31,7 @@
   .news { width: 290px; max-width: 100%; margin-top: 14px; font-size: 13.5px; }
   .news h2, .sliders h2 { margin: 0; font-size: 17px; } .title .news p { margin: 2px 0 8px; color: var(--ink); font-size: inherit; } .title .news #held { margin: 4px 0 10px; }
   .track { height: 8px; border-radius: 4px; background: #d0d3da; overflow: hidden; } #gauge { height: 100%; width: 100%; background: #ee8353; } #held { font-weight: 600; }
+  #lessons { background: #fff; border: 1px solid #a3a8b3; border-radius: 14px; padding: 9px 12px; margin-bottom: 8px; } #lessons h2 { font-size: 14.5px; } .lesson { margin-top: 6px; } .lesson b, .lesson span { display: block; } .lesson span { color: var(--soft); font-size: 12.5px; margin-bottom: 3px; } .lesson .track div { height: 100%; background: #2b6fd6; } .lesson button { float: right; pointer-events: auto; min-height: 28px; padding: 2px 10px; font-size: 12.5px; border: 1px solid #a3a8b3; }
   #finds { list-style: none; margin: 0; padding: 0; } #finds li { padding: 3px 0; } #finds li:first-child { font-weight: 600; } #carry { pointer-events: auto; background: #fff; border: 1px solid #a3a8b3; margin-top: 8px; font-size: 14px; }
   .sliders { position: absolute; right: 18px; top: 18px; width: 262px; max-height: calc(100% - 150px); overflow: auto; background: #fff; border: 1px solid #a3a8b3; border-radius: 18px; padding: 14px 18px; } .sliders h2:not(:first-child) { margin-top: 14px; } .sliders label span { font-weight: 500; color: var(--soft); float: right; } .sliders p { margin: 0 0 6px; color: var(--soft); font-size: 13px; }
   .sliders label { display: block; font-weight: 600; font-size: 14px; margin-top: 7px; } .sliders input { width: 100%; height: 24px; margin: 0; accent-color: #c98a00; display: block; } [hidden] { display: none !important; }
@@ -41,7 +42,7 @@
 <main class="lab" id="lab">
   <canvas id="stage" tabindex="0" role="application" aria-label="A yellow crash test dummy in a test lab. Left and right arrow keys push him"></canvas>
   <div class="title"><h1>Crash test dummy</h1><p>Test lab. Built to fall over.</p><p id="message" role="status"></p><button id="carry" hidden></button>
-    <section class="news" id="news" aria-label="What is happening"><h2 id="gen"></h2><p id="latest"></p><div class="track"><div id="gauge"></div></div><p id="held"></p><ul id="finds" aria-label="Discoveries"></ul></section>
+    <section class="news" id="news" aria-label="What is happening"><h2 id="gen"></h2><p id="latest"></p><div class="track"><div id="gauge"></div></div><p id="held"></p><div id="lessons" aria-label="Learning to handle" hidden><h2>Learning to handle</h2></div><ul id="finds" aria-label="Discoveries"></ul></section>
   </div>
   <section class="sliders" id="sliders" aria-label="Sliders"><h2>Coach him</h2><p>What earns points. Moving forward without falling always counts.</p>
     <label for="c-speed">Speed</label><input id="c-speed" type="range" min="0" max="100" step="5">
@@ -234,7 +235,7 @@ globalThis.CM = { planck: globalThis.planck };
     constructor(opts = {}) {
       this.level = opts.level || LEVELS.flat;
       const rand = opts.rand || (() => 0.5), wob = a => (rand() * 2 - 1) * a;
-      this.lab = Object.assign({}, WORLD, opts.world); this.ramps = [];
+      this.lab = Object.assign({}, WORLD, opts.world); this.props = []; this.ramps = []; // objects in the lab; see sandbox.js
       const world = this.world = new pl.World({ gravity: V(0, -9.81 * this.lab.gravity), continuousPhysics: false });
       this.time = 0; this.unseen = !!opts.unseen; this.help = opts.help || 0; this.parts = {}; this.joints = {}; this.limp = false;
       this.targets = MOTORS.map(m => m.rest);
@@ -276,13 +277,13 @@ globalThis.CM = { planck: globalThis.planck };
 
       const touch = (c, d) => {
         const fa = c.getFixtureA(), fb = c.getFixtureB();
-        // f = his part, on = what it touches. His feet can stand on anything; other parts on the floor or a ramp mean a fall.
+        // f = his part, on = what it touches. His feet can stand on anything; other parts on the floor, or his body on a ramp, mean a fall.
         const stands = b => b === this.ground || !!b.prop, f = stands(fa.getBody()) ? fb : stands(fb.getBody()) ? fa : null;
         if (!f || stands(f.getBody())) return;
         const on = (f === fa ? fb : fa).getBody();
         const part = f.getBody().getUserData(), side = part.slice(-1), zone = f.getUserData();
         if (part.startsWith('foot') || part.startsWith('toes')) { if (zone !== 'foot') this.touching[zone + side] += d; }
-        else if (d > 0 && !this.crashed && (on === this.ground || on.prop.kind === 'ramp')) this.crashed = part;
+        else if (d > 0 && !this.crashed && (on === this.ground || (on.prop.kind === 'ramp' && /^(head|torso|pelvis)$/.test(part)))) this.crashed = part;
       };
       world.on('begin-contact', c => touch(c, 1));
       world.on('end-contact', c => touch(c, -1));
@@ -301,6 +302,13 @@ globalThis.CM = { planck: globalThis.planck };
       let y = groundHeight(this.level.ground, x);
       for (const r of this.ramps) { const u = (x - r.body.getPosition().x) / r.length + 0.5; if (u >= 0 && u <= 1) y = Math.max(y, u * r.height); }
       return y;
+    }
+
+    /* His eyes: how much higher (or lower) things are this far ahead than the floor he is on. */
+    look(ahead) {
+      const from = this.parts.pelvis.getPosition().x, here = this.surface(from), x = from + ahead; let y = this.surface(x);
+      for (const p of this.props) if (p.kind !== 'ramp') { const at = p.body.getPosition(), half = p.r || p.size * 0.6; if (Math.abs(at.x - x) < half + 0.1) y = Math.max(y, at.y + (p.r || p.size / 2)); }
+      return y - here;
     }
 
     lowest(name) { // height of a part's lowest point above the ground
@@ -362,6 +370,7 @@ globalThis.CM = { planck: globalThis.planck };
         time: this.time, hipX: hip.x, hipHeight: hip.y - this.surface(hip.x),
         lean: torso.getAngle(), leanSpeed: torso.getAngularVelocity(), tilt: pelvis.getAngle(), vx: v.x, vy: v.y,
         angles: MOTORS.map(m => this.joints[m.name].getJointAngle()), speeds: MOTORS.map(m => this.joints[m.name].getJointSpeed()),
+        eyes: this.props.length ? [this.look(0.4), this.look(0.8)] : [0, 0],
         feet: [foot('L'), foot('R')], crashed: this.crashed,
       };
     }
@@ -383,15 +392,24 @@ globalThis.CM = { planck: globalThis.planck };
 
   const NAMES = CM.Physics.MOTORS.map(m => (m.side ? m.side + ' ' : '') + m.kind);
   const INPUTS = ['lean', 'lean speed', 'hip tilt', 'forward speed', 'up/down speed', 'hip height',
-    ...NAMES, ...NAMES.map(n => n + ' speed'), 'L heel down', 'L toes down', 'R heel down', 'R toes down', 'memory 1', 'memory 2'];
+    ...NAMES, ...NAMES.map(n => n + ' speed'), 'L heel down', 'L toes down', 'R heel down', 'R toes down', 'memory 1', 'memory 2', 'floor just ahead', 'floor further on'];
   const OUTPUTS = [...NAMES, 'memory 1', 'memory 2'];
   const SIZES = [INPUTS.length, 14, OUTPUTS.length];
   // GENES = every connection in the brain. Left and right share nothing: he has to learn each side separately.
   const GENES = (SIZES[0] + 1) * SIZES[1] + (SIZES[1] + 1) * SIZES[2];
   const REST = CM.Physics.MOTORS.map(m => m.rest);
 
+  /* Brains saved before he had eyes get two more connections per thinking cell, set to "ignore" (or to a given value). */
+  const BLIND = GENES - 2 * SIZES[1];
+  function widen(genes, fill = 0) {
+    if (genes.length !== BLIND) return genes;
+    const out = [], row = SIZES[0] - 1;
+    for (let j = 0; j < SIZES[1]; j++) out.push(...genes.slice(j * row, (j + 1) * row), fill, fill);
+    return out.concat(Array.from(genes.slice(SIZES[1] * row)));
+  }
+
   function wire(genes) { // genes -> one weight table per layer: table[j][0] is bias, table[j][i + 1] is input i
-    let k = 0;
+    genes = widen(genes); let k = 0;
     return [1, 2].map(l => Array.from({ length: SIZES[l] }, () => Float64Array.from(genes.slice(k, k += SIZES[l - 1] + 1))));
   }
 
@@ -400,7 +418,7 @@ globalThis.CM = { planck: globalThis.planck };
     const yes = b => (b ? 1 : -1), [L, R] = s.feet;
     return [s.lean * 2, s.leanSpeed * 0.3, s.tilt * 2, s.vx * 0.7, s.vy * 0.7, (s.hipHeight - 0.88) * 5,
       ...s.angles.map((a, i) => (a - REST[i]) * 1.2), ...s.speeds.map(w => w * 0.12),
-      yes(L.heel), yes(L.toes), yes(R.heel), yes(R.toes), memory[0], memory[1]];
+      yes(L.heel), yes(L.toes), yes(R.heel), yes(R.toes), memory[0], memory[1], s.eyes[0] * 4, s.eyes[1] * 4];
   }
 
   class Brain {
@@ -427,7 +445,7 @@ globalThis.CM = { planck: globalThis.planck };
   }
 
   CM.Brain = Brain;
-  CM.BrainSpec = { INPUTS, OUTPUTS, SIZES, GENES };
+  CM.BrainSpec = { widen, INPUTS, OUTPUTS, SIZES, GENES };
 })(globalThis.CM);
 
 </script>
@@ -454,8 +472,10 @@ globalThis.CM = { planck: globalThis.planck };
      always counts. These only shade it. Knees, arms and heels start at 0: nobody asks him to be neat unless you do. */
   const COACH = { speed: 0.5, upright: 0.3, knees: 0, arms: 0, heels: 0, energy: 0.1 };
   const FEATURES = { bendsKnee: 'knees', armsOpposite: 'arms', heelFirst: 'heels' }; // which slider rewards which habit
-  const EXTRA = 1.5; // a slider at full makes a step done that way worth this much more
-  const topSpeed = c => 0.6 + 1.4 * c.speed; // metres a second that still earn points
+  const EXTRA = 5; // a slider at full makes a step done that way worth up to this much more
+  // Metres a second that still earn points: a stroll at 0, a brisk walk at the start setting, a flat-out run at full.
+  const topSpeed = c => (c.speed <= 0.5 ? 0.6 + 1.4 * c.speed : 1.3 + 3.8 * (c.speed - 0.5));
+  const strict = c => 1 + 4 * Math.max(0, c - 0.3); // how harshly stooping is marked; 1 at the start setting
   const share = (v, none, full) => Math.max(0, Math.min(1, (v - none) / (full - none)));
 
   class WalkScorer {
@@ -506,13 +526,13 @@ globalThis.CM = { planck: globalThis.planck };
               const swing = Math.min(sh[1 - i] - was[1 - i], was[i] - sh[i]), middle = Math.abs(sh[0] + sh[1]) / 2;
               this.arms = sh;
               const now = {
-                bendsKnee: share(g.bend, 0.35, 1.0),
-                heelFirst: f.heel && !f.toes ? share(f.pitch, 0, 0.2) : 0,
+                bendsKnee: share(g.bend, 0.35, 2.0), // "full" is exaggerated on purpose: knees right up,
+                heelFirst: f.heel && !f.toes ? share(f.pitch, 0, 0.5) : 0, // toes pointing at the ceiling,
                 toePush: g.push,
-                armsOpposite: share(swing, 0.03, 0.5) * (1 - share(middle, 0.1, 0.6)),
+                armsOpposite: share(swing, 0.03, 1.5) * (1 - share(middle, 0.2, 1.0)), // and arms swinging like a soldier's
               };
               // While training, "nearly heel first" earns part marks, so there is a slope to climb. The reported figure stays strict.
-              const marks = Object.assign({}, now, { heelFirst: Math.max(now.heelFirst, 0.7 * share(f.pitch, -0.25, 0.2)) });
+              const marks = Object.assign({}, now, { heelFirst: Math.max(now.heelFirst, 0.5 * share(f.pitch, -0.25, 0.4)) });
               let worth = 1;
               for (const k in now) { // no limping: most of the credit goes to what BOTH legs do
                 this.style[k] += now[k]; this.bySide[k][i] += now[k];
@@ -551,7 +571,7 @@ globalThis.CM = { planck: globalThis.planck };
         calm: 1 / (1 + (0.02 + 0.1 * c.energy) * c.energy * this.effort / secs),                 // thrashing about
         grounded: 1 / (1 + k.hop * this.flight / secs),             // hopping or leaping
         gripped: 1 / (1 + k.skid * this.slid / secs),                 // feet skating on the floor
-        posture: 1 - c.upright * (1 - Math.max(0.1, Math.min(1, this.upright / secs))),      // stooping
+        posture: 1 - c.upright * (1 - Math.max(0.1, Math.min(1, this.upright / secs)) ** strict(c.upright)),      // stooping
         tall: 1 - c.upright * (1 - Math.max(0.2, Math.min(1, this.tall / secs))),            // creeping along in a crouch
         standing: this.ending === 'finished' ? 1 : k.fall,              // falling over, or giving up and standing still
       };
@@ -559,11 +579,181 @@ globalThis.CM = { planck: globalThis.planck };
       for (const n in kept) score *= n === 'standing' ? kept[n] : 1 - (1 - kept[n]) * this.strict;
       const style = {}; for (const n in this.style) style[n] = this.steps ? this.style[n] / this.steps : 0;
       const bySide = {}; for (const n in this.bySide) bySide[n] = this.bySide[n].map((v, i) => (this.sideSteps[i] ? v / this.sideSteps[i] : 0));
-      return { score, bySide, parts: Object.assign({}, earned, kept), style, distance: this.distance, walked: this.stepped, steps: this.steps, time: this.time, fell: this.fell, slid: this.slid, flight: this.flight, posture: this.upright / secs, effort: this.effort / secs, reason: this.reason, ending: this.ending };
+      // What the meters on the page show, each 0 to 1.
+      const habits = { speed: Math.min(1, this.distance / secs / 3), upright: Math.min(1, this.upright / secs), knees: style.bendsKnee, arms: style.armsOpposite, heels: style.heelFirst, energy: 1 / (1 + this.effort / secs / 30) };
+      return { habits, score, bySide, parts: Object.assign({}, earned, kept), style, distance: this.distance, walked: this.stepped, steps: this.steps, time: this.time, fell: this.fell, slid: this.slid, flight: this.flight, posture: this.upright / secs, effort: this.effort / secs, reason: this.reason, ending: this.ending };
     }
   }
 
   CM.Scoring = { RULES, COACH, WalkScorer };
+})(globalThis.CM);
+
+</script>
+<!-- src/sandbox.js -->
+<script data-crew>
+/* SANDBOX — one dummy you can poke, plus the boxes, balls and ramps around him. He is run by his own brain, with no
+   harness, no score and no clock. Objects are ordinary physics bodies. Drawing reads the same sizes used here. */
+(function (CM) {
+  'use strict';
+  const P = CM.Physics, pl = CM.planck, V = (x, y) => new pl.Vec2(x, y), S = P.SKIN;
+  const MOST = 20, THINK_EVERY = 4;
+  const SIZES = {
+    box: [{ size: 0.33, kg: 12, colour: 'white' }, { size: 0.24, kg: 5, colour: 'orange' }], // turn and turn about, as in the picture
+    ball: [{ r: 0.11, kg: 1, colour: 'white' }],
+    ramp: [{ length: 1.5, height: 0.35, colour: 'orange' }],
+  };
+  const corners = h => [[-h, -h], [h, -h], [h, h], [-h, h]];
+  const wedge = p => [[-p.length / 2, 0], [p.length / 2, 0], [p.length / 2, p.height]];
+  const outline = p => (p.kind === 'box' ? corners(p.size / 2) : p.kind === 'ramp' ? wedge(p) : null);
+
+  function put(doll, spec) {
+    const w = doll.world, p = Object.assign({}, spec), fixed = p.kind === 'ramp';
+    const b = p.body = w.createBody({ type: fixed ? 'static' : 'dynamic', position: V(p.x, p.y), angle: p.angle, angularDamping: 0.3 });
+    b.prop = p;
+    if (p.kind === 'ball') b.createFixture(new pl.Circle(V(0, 0), p.r), { density: p.kg / (Math.PI * p.r * p.r), friction: 0.6, restitution: 0.55 });
+    if (p.kind === 'box') b.createFixture(new pl.Polygon(corners(p.size / 2 - S).map(c => V(c[0], c[1]))), { density: p.kg / (p.size - 2 * S) ** 2, friction: 0.5 });
+    if (p.kind === 'ramp') { const h = p.length / 2; b.createFixture(new pl.Polygon([V(-h, -S), V(-h, -0.2), V(h - S, -0.2), V(h - S, p.height - S)]), { friction: doll.floorFriction() }); }
+    if (!fixed) { b.setLinearVelocity(V(p.vx || 0, p.vy || 0)); b.setAngularVelocity(p.spin || 0); }
+    doll.props.push(p); doll.ramps = doll.props.filter(q => q.kind === 'ramp');
+    return p;
+  }
+
+  /* How far a point is from a part's outline: 0 or less means inside. */
+  function distanceTo(shape, x, y) {
+    let best = 1e9;
+    for (const [x1, y1, r1, x2, y2, r2] of shape) {
+      const dx = x2 - x1, dy = y2 - y1, t = Math.max(0, Math.min(1, ((x - x1) * dx + (y - y1) * dy) / (dx * dx + dy * dy)));
+      best = Math.min(best, Math.hypot(x - x1 - t * dx, y - y1 - t * dy) - r1 - t * (r2 - r1));
+    }
+    return best;
+  }
+  const FRONT_FIRST = ['handR', 'foreArmR', 'upperArmR', 'head', 'thighR', 'shinR', 'toesR', 'footR', 'torso', 'pelvis', 'thighL', 'shinL', 'toesL', 'footL', 'upperArmL', 'foreArmL', 'handL'];
+
+  class Sandbox {
+    /* keep: what an earlier sandbox's carry() returned, so objects stay put when a new dummy steps in. */
+    constructor(genes, seed, world, keep) {
+      const props = keep ? keep.props : [];
+      this.body = new P.Ragdoll({ rand: CM.randomiser(seed), world, startX: this._clearSpot(keep ? keep.x : 0, props) });
+      this.brain = new CM.Brain(genes); this.sense = this.body.sense(); this.startX = this.sense.hipX;
+      this.tick = 0; this.fallen = false; this.wobbling = 0; this.rest = 0; this.shoves = []; this.held = null;
+      this.made = keep ? keep.made : 0;
+      for (const p of props) put(this.body, p);
+    }
+    get props() { return this.body.props; }
+    get done() { return this.fallen; }
+    get distance() { return this.sense.hipX - this.startX; }
+    pose() { return this.body.pose(); }
+
+    _clearSpot(x, props) {
+      x = Math.max(-50, Math.min(380, x));
+      const blocked = () => props.some(p => { const half = (p.length || p.size * 1.42 || p.r * 2) / 2; return p.y < 2.2 && Math.abs(p.x - x) < half + 0.6; });
+      while (blocked() && x > -55) x -= 0.2;
+      return x;
+    }
+    carry() {
+      return { made: this.made, x: this.sense.hipX - 0.4, props: this.props.map(p => { const b = p.body, at = b.getPosition(), v = b.getLinearVelocity(), { body, before, ...plain } = p; return Object.assign(plain, { x: at.x, y: at.y, angle: b.getAngle(), vx: v.x, vy: v.y, spin: b.getAngularVelocity() }); }) };
+    }
+
+    /* ---------- Objects ---------- */
+    add(kind, x) {
+      if (this.props.length >= MOST) return false;
+      const kinds = SIZES[kind], p = Object.assign({ kind, x, y: 0, angle: 0 }, kinds[kind === 'box' ? this.made++ % kinds.length : 0]);
+      if (kind !== 'ramp') { p.y = 1.6; for (const q of this.props) { const at = q.body.getPosition(); if (Math.abs(at.x - x) < 0.5) p.y = Math.max(p.y, at.y + 0.6); } }
+      put(this.body, p); return true;
+    }
+    remove(p) {
+      if (this.held && this.held.prop === p) this.release();
+      this.shoves = this.shoves.filter(s => s.body !== p.body);
+      this.body.world.destroyBody(p.body); this.body.props = this.props.filter(q => q !== p); this.body.ramps = this.props.filter(q => q.kind === 'ramp');
+    }
+    setWorld(world) { this.body.setWorld(world); for (const p of this.body.ramps) for (let f = p.body.getFixtureList(); f; f = f.getNext()) f.setFriction(this.body.floorFriction()); this.body.refreshGrip(); }
+
+    /* ---------- What is under the pointer? ---------- */
+    pick(x, y, slack = 0.05, propsOnly = false) {
+      let best = null, near = slack;
+      if (!propsOnly) for (const n of FRONT_FIRST) {
+        const b = this.body.parts[n], q = b.getLocalPoint(V(x, y)), d = distanceTo(P.PARTS[n.replace(/[LR]$/, '')].shape, q.x, q.y);
+        if (d <= 0) return { body: b, part: n }; if (d < near) { near = d; best = { body: b, part: n }; }
+      }
+      for (const p of [...this.props].reverse()) {
+        const q = p.body.getLocalPoint(V(x, y)); let d;
+        if (p.kind === 'ball') d = Math.hypot(q.x, q.y) - p.r;
+        else if (p.kind === 'box') d = Math.max(Math.abs(q.x), Math.abs(q.y)) - p.size / 2;
+        else d = Math.max(-q.y, Math.abs(q.x) - p.length / 2, q.y - p.height * (q.x / p.length + 0.5));
+        if (d <= 0) return { body: p.body, prop: p }; if (d < near) { near = d; best = { body: p.body, prop: p }; }
+      }
+      return best;
+    }
+
+    /* ---------- Hands ---------- */
+    grab(x, y) {
+      const hit = this.pick(x, y); if (!hit) return null;
+      this.release(); this.held = hit;
+      if (hit.prop && hit.prop.kind === 'ramp') { hit.offset = hit.body.getPosition().x - x; return hit; }
+      // A firm, springy hold, equally firm whichever part you take: strong enough to lift all of him, not to pull him apart.
+      const load = hit.prop ? hit.prop.kg : 75, m = hit.body.getMass(), k = load * (2 * Math.PI * 3) ** 2, w = Math.sqrt(k / m);
+      hit.body.setAwake(true);
+      hit.joint = this.body.world.createJoint(new pl.MouseJoint({ maxForce: load * 9.81 * (hit.prop ? 12 : 3), frequencyHz: w / (2 * Math.PI), dampingRatio: 0.7 * load * 2 * Math.PI * 3 / (m * w) }, this.body.ground, hit.body, V(x, y)));
+      hit.joint.setTarget(V(x, y)); return hit;
+    }
+    drag(x, y) {
+      const h = this.held; if (!h) return;
+      if (h.joint) { h.body.setAwake(true); h.joint.setTarget(V(x, Math.max(0.02, y))); } else h.target = Math.max(-50, Math.min(380, x + h.offset));
+    }
+    release() { if (this.held && this.held.joint) this.body.world.destroyJoint(this.held.joint); this.held = null; }
+
+    /* A shove, in newton-seconds, spread over a tenth of a second like a real one. 75 would change his speed by 1 m/s. */
+    push(hit, x, y, ix, iy) {
+      const m = hit.body.getMass(), size = Math.hypot(ix, iy) || 1, k = Math.min(1, (hit.prop ? m * 5 : 200 * Math.min(1, m / 3)) / size);
+      if (hit.prop && hit.prop.kind === 'ramp') return;
+      this.shoves.push({ body: hit.body, at: hit.body.getLocalPoint(V(x, y)), fx: ix * k * 10, fy: iy * k * 10, left: 12 });
+    }
+
+    step() {
+      const b = this.body, think = this.tick++ % THINK_EVERY === 0;
+      if (think) {
+        const s = this.sense = b.sense();
+        if (!this.fallen) {
+          b.command(this.brain.think(s));
+          const lost = Math.abs(s.lean) > 1.2 || s.hipHeight < 0.5;
+          this.wobbling = lost && !this.held ? this.wobbling + THINK_EVERY * P.STEP : 0;
+          if (s.crashed || this.wobbling > 0.8) { this.fallen = true; b.goLimp(); }
+        }
+      }
+      for (const s of this.shoves) { s.body.applyForce(V(s.fx, s.fy), s.body.getWorldPoint(s.at), true); s.left--; }
+      this.shoves = this.shoves.filter(s => s.left > 0);
+      const h = this.held;
+      if (h && h.target !== undefined) { const x = h.body.getPosition().x, d = h.target - x; if (Math.abs(d) > 1e-4) { h.body.setPosition(V(x + Math.max(-0.02, Math.min(0.02, d)), 0)); b.wake(); } }
+      b.step();
+      this.rest = this.fallen && !h && !this.shoves.length ? this.rest + P.STEP : 0;
+    }
+  }
+  /* ---------- Lessons ----------
+     What the crowd practises after you do something to him. level (0 to 1) is how hard: it starts easy and climbs to
+     what you really did. Everyone in a generation meets the same thing at the same moment, so it is a fair race. */
+  class Lesson {
+    constructor(body, spec, seed) {
+      const r = this.rand = CM.randomiser(seed ^ 0x3c6ef372), k = spec.level; this.body = body; this.spec = spec; this.next = 1 + r() * 1.5; this.left = 0;
+      if (spec.kind === 'shove') return;
+      const base = SIZES[spec.kind][0], gap = 4;
+      for (let i = 0, x = 1.6 + r() * 0.8; i < 3; i++, x += gap + r()) {
+        const p = Object.assign({ kind: spec.kind, x, y: 0, angle: 0 }, spec.kind === 'box' ? SIZES.box[i % 2] : base);
+        if (p.kind === 'ramp') { p.x += p.length / 2; p.height *= k; } if (p.kind === 'ball') { p.r *= 0.4 + 0.6 * k; p.y = p.r; }
+        if (p.kind === 'box') { const f = 0.1 + 0.9 * k; p.size *= f; p.kg *= f * f; p.y = p.size / 2; }
+        put(body, p);
+      }
+    }
+    step() {
+      if (this.spec.kind !== 'shove') return;
+      const b = this.body, torso = b.parts.torso, s = this.spec;
+      if (this.left > 0) { this.left--; torso.applyForceToCenter(V(this.force, 0), true); return; }
+      if (b.time < this.next) return;
+      const total = s.left + s.right, way = this.rand() * total < s.right ? s.right : -s.left;
+      this.force = way * s.level * (0.7 + 0.3 * this.rand()) * 10; this.left = 12; this.next = b.time + 2 + this.rand() * 1.5;
+    }
+  }
+
+  CM.Sandbox = Sandbox; CM.Lesson = Lesson; CM.Props = { SIZES, outline, MOST };
 })(globalThis.CM);
 
 </script>
@@ -592,13 +782,15 @@ globalThis.CM = { planck: globalThis.planck };
   }
 
   class Trial {
-    constructor(genes, seed, challenge = CHALLENGES.walk, help = 0, unseen = false, coach, world) {
+    constructor(genes, seed, challenge = CHALLENGES.walk, help = 0, unseen = false, coach, world, lesson = null) {
       this.body = new CM.Physics.Ragdoll({ level: challenge.level, push: challenge.push, help, unseen, world, rand: randomiser(seed) });
+      if (lesson) this.lesson = new CM.Lesson(this.body, lesson, seed);
       this.brain = new CM.Brain(genes);
       this.scorer = challenge.scorer(help, coach);
       this.sense = this.body.sense();
       this.tick = 0;
     }
+    get props() { return this.body.props; }
     get done() { return this.scorer.finished; }
     step() {
       const thinking = this.tick++ % THINK_EVERY === 0;
@@ -611,6 +803,7 @@ globalThis.CM = { planck: globalThis.planck };
         }
         if (this.done && this.scorer.fell) this.body.goLimp();
       }
+      if (this.lesson) this.lesson.step();
       this.body.step();
     }
     run() { while (!this.done) this.step(); return this.scorer.result(); }
@@ -661,8 +854,8 @@ globalThis.CM = { planck: globalThis.planck };
     _child() { return this.recipe.map((r, i) => r + this.tweak * Math.sqrt(this.spread[i]) * this.gauss()); }
 
     /* The goal has changed: widen the search a little and forget which way was "forwards". */
-    stir() {
-      this.tweak = Math.max(this.tweak, 0.05); for (let i = 0; i < this.size; i++) { this.pathS[i] = this.pathC[i] = 0; this.spread[i] = Math.max(this.spread[i], 0.2); }
+    stir(least = 0.05) {
+      this.tweak = Math.max(this.tweak, least); for (let i = 0; i < this.size; i++) { this.pathS[i] = this.pathC[i] = 0; this.spread[i] = Math.max(this.spread[i], 0.2); }
       this.population = this.population.map((_, i) => (i ? this._child() : Float64Array.from(this.recipe)));
     }
 
@@ -753,6 +946,10 @@ globalThis.CM = { planck: globalThis.planck };
     return start + `can manage ${steps(a.steps)}, then ${ends}`;
   }
 
+  const LESSONS = {
+    shove: { name: 'Being shoved', done: 'At least half the crowd now stays up through your shoves' }, ramp: { name: 'Walking over ramps', done: 'At least half the crowd now gets over your ramps' },
+    box: { name: 'Boxes in his way', done: 'At least half the crowd now gets past your boxes' }, ball: { name: 'Balls underfoot', done: 'At least half the crowd now copes with your balls' },
+  };
   /* Things worth shouting about the first time they happen. */
   const FIRSTS = [
     ['step1', r => r.steps >= 1, 'First step'], ['step3', r => r.steps >= 3, 'First three steps in a row'], ['step6', r => r.steps >= 6, 'First six steps in a row'],
@@ -775,20 +972,20 @@ globalThis.CM = { planck: globalThis.planck };
     return [];
   }
 
-  CM.Story = { discoveries, loosened, isMilestone, abilityFrom, describe, ENDINGS };
+  CM.Story = { LESSONS, discoveries, loosened, isMilestone, abilityFrom, describe, ENDINGS };
 })(globalThis.CM);
 
 </script>
 <!-- src/training.js -->
 <script data-crew>
 /* TRAINING — runs one generation after another. The lab and the graphics-free proof both use this exact file.
-   A "job" is one attempt: { genes, seed, help, coach, world }. Whoever runs the jobs (this page or its background helpers),
+   A "job" is one attempt: { genes, seed, help, coach, world, lesson }. Whoever runs the jobs (this page or its background helpers),
    the results are the same. */
 (function (CM) {
   'use strict';
   const RECHECKS = 5; // fresh, unaided runs a would-be champion is judged on, so one lucky run cannot make him "the best"
   const PATIENCE = 100; // a family still taking no more than a step or two on the full harness after this many generations gives way to a new one
-  const run = (job, challenge) => new CM.Trial(job.genes, job.seed, challenge, job.help, true, job.coach, job.world).run();
+  const run = (job, challenge) => new CM.Trial(job.genes, job.seed, challenge, job.help, !job.lesson || job.lesson.kind === 'shove', job.coach, job.world, job.lesson).run();
 
   class Training {
     constructor(seed, challenge = CM.CHALLENGES.walk, settings) {
@@ -801,14 +998,16 @@ globalThis.CM = { planck: globalThis.planck };
       this.finds = []; this.seenFinds = {}; // discoveries, in the order he made them
       this.coach = Object.assign({}, CM.Scoring.COACH); this.rejudge = false;
       this.world = Object.assign({}, CM.Physics.WORLD); // the lab's gravity and grip: everyone practises in the same lab
-      this.familyBegan = 1; this.familyBest = 0;
+      this.habits = {}; this.was = {}; // how much he does each thing on the sliders
+      this.lessons = []; // what he is learning to handle: shoves, ramps, boxes, balls
+      this.familyBegan = 1;
       this.seed = this.newSeed();
     }
     get generation() { return this.evo.generation; }
     newSeed() { return Math.floor(this.seeds() * 1e9); }
 
     /* Everyone in a generation gets the same starting wobble, so it is a fair race. */
-    jobs() { return this.evo.population.map(genes => ({ genes, seed: this.seed, help: this.help, coach: this.coach, world: this.world })); }
+    jobs() { const lesson = this.lesson = this.lessonFor(this.generation); return this.evo.population.map(genes => ({ genes, seed: this.seed, help: this.help, coach: this.coach, world: this.world, lesson })); }
 
     /* The generation's top man has to repeat it, always WITHOUT the harness, before he can be called the best. */
     checks(results) {
@@ -819,18 +1018,47 @@ globalThis.CM = { planck: globalThis.planck };
       if (this.best && !this.help && !this.judging && results[top].score <= this.best.score) return [];
       return [...this.recheck(this.evo.population[top]), ...old];
     }
-    recheck(genes) { return Array.from({ length: RECHECKS }, () => ({ genes, seed: this.newSeed(), help: 0, coach: this.coach, world: this.world })); }
+    recheck(genes) { return Array.from({ length: RECHECKS }, (_, i) => ({ genes, seed: this.newSeed(), help: 0, coach: this.coach, world: this.world, lesson: this.lessonFor(i) })); }
 
     /* Change what gets rewarded. The family is kept, but shaken up a little so that it can move. */
-    setCoach(coach) { this.coach = Object.assign({}, this.coach, coach); this.rejudge = this.stirNext = true; }
+    setCoach(coach) {
+      this.coach = Object.assign({}, this.coach, coach); this.rejudge = true; this.stirNext = 0.08;
+      for (const k in coach) this.was[k] = this.habits[k]; // for the meters: where he was when you moved it
+    }
 
-    setWorld(world) { this.world = Object.assign({}, this.world, world); this.rejudge = this.stirNext = true; }
+    setWorld(world) { this.world = Object.assign({}, this.world, world); this.rejudge = true; this.stirNext = 0.05; }
+
+    /* Something new was done to him, so everybody practises it. Beginners first learn to walk without the harness.
+       With several lessons on the go, the generations take turns, so that learning one does not wipe out another. */
+    teach(kind, more = {}) {
+      let l = this.lessons.find(q => q.kind === kind);
+      if (!l) this.lessons.push(l = Object.assign({ kind, level: 0.1 }, kind === 'shove' ? { left: 0, right: 0 } : {}));
+      const size = q => (q.left || 0) + (q.right || 0), was = size(l);
+      for (const k in more) l[k] = Math.max(l[k], more[k]);
+      if (size(l) > was * 1.05 + 1) { if (was) l.level = Math.max(0.2, l.level * was / size(l)); l.mastered = false; this.rejudge = true; }
+      if (!was) this.rejudge = true;
+    }
+    drop(kind) { this.lessons = this.lessons.filter(l => l.kind !== kind); this.rejudge = true; }
+    lessonFor(turn) { const n = this.lessons.length; return n && !this.help ? Object.assign({}, this.lessons[turn % n]) : null; }
+    /* The meters: what the ten best of this generation typically did, smoothed so that the needle does not twitch. */
+    measure(results) {
+      const top = results.slice().sort((a, b) => b.score - a.score).slice(0, 10);
+      for (const k in CM.Scoring.COACH) { const v = top.reduce((a, r) => a + r.habits[k], 0) / top.length; this.habits[k] = this.habits[k] === undefined ? v : this.habits[k] * 0.7 + v * 0.3; }
+    }
+    mark(results) {
+      const l = this.lesson && this.lessons.find(q => q.kind === this.lesson.kind); if (!l) return;
+      l.coped = results.filter(r => r.ending === 'finished').length;
+      if (l.coped >= results.length * 0.2 && l.level < 1) { l.level = Math.min(1, l.level + 0.1); l.hopeless = 0; this.rejudge = true; }
+      else if (l.coped === 0 && (l.hopeless = (l.hopeless || 0) + 1) >= 12 && l.level > 0.15) { l.level = Math.max(0.1, l.level - 0.1); l.hopeless = 0; this.rejudge = true; }
+      else if (l.coped) l.hopeless = 0;
+      if (l.level === 1 && !l.mastered && l.coped >= results.length * 0.5) { l.mastered = true; this.finds.push({ generation: this.generation, text: CM.Story.LESSONS[l.kind].done }); }
+    }
 
     /* Everyone has had a turn: write it down, pick the champion, breed the next lot. */
     absorb(results, runs) {
       const n = this.generation, far = Math.max(...results.map(r => r.distance));
       const who = results.findIndex(r => r.distance === far), helped = this.help;
-      this.history.push({ generation: n, who: who + 1, steps: results[who].steps, ending: results[who].ending, best: far, average: results.reduce((a, r) => a + r.distance, 0) / results.length, score: results[this.top].score, help: this.help });
+      this.history.push({ generation: n, who: who + 1, stayed: results.filter(r => r.ending === 'finished').length, steps: results[who].steps, ending: results[who].ending, best: far, average: results.reduce((a, r) => a + r.distance, 0) / results.length, score: results[this.top].score, help: this.help });
       this.record = Math.max(this.record, far);
       if (this.judging) { const old = runs.slice(RECHECKS); runs = runs.slice(0, RECHECKS); this.best.score = old.reduce((a, r) => a + r.score, 0) / old.length; this.judging = false; }
       this.finds.push(...CM.Story.discoveries(this.seenFinds, n, results, helped)); if (helped && runs.length) this.finds.push(...CM.Story.discoveries(this.seenFinds, n, runs.slice(0, RECHECKS), 0, true));
@@ -839,13 +1067,15 @@ globalThis.CM = { planck: globalThis.planck };
         if (!this.best || mean('score') > this.best.score) this.best = { genes: this.evo.population[this.top], score: mean('score'), distance: mean('distance'), generation: n, ability: CM.Story.abilityFrom(runs) };
       }
       if (CM.Story.isMilestone(n)) this.story.push({ generation: n, from: this.best.generation, genes: this.best.genes, ability: this.best.ability });
+      this.measure(results);
+      this.mark(results);
       // Doing well on the harness? Loosen it a little.
       const good = results.filter(r => r.ending === 'finished' && r.steps >= 8).length;
       if (this.help > 0 && good >= results.length * 0.15) this.help = this.help < 0.04 ? 0 : this.help * 0.93;
       if (helped !== this.help) this.finds.push(...CM.Story.loosened(this.seenFinds, n, this.help));
       if (this.help === this.evo.cfg.help && this.help > 0 && n - this.familyBegan >= PATIENCE && this.history.slice(-10).every(p => p.best < 2.5)) { this.familyBegan = n + 1; this.evo.startOver(); this.finds.push({ generation: n, text: 'Got nowhere, so 50 new random brains take over' }); }
       else this.evo.next(results.map(r => r.score));
-      if (this.stirNext) { this.evo.stir(); this.stirNext = false; }
+      if (this.stirNext) { this.evo.stir(this.stirNext); this.stirNext = 0; }
       this.seed = this.newSeed();
     }
     runGeneration() {
@@ -856,11 +1086,12 @@ globalThis.CM = { planck: globalThis.planck };
     save() {
       const b = this.best;
       return {
-        generation: b.generation, score: b.score, distance: b.distance, reached: this.generation, record: this.record, help: this.help, familyBegan: this.familyBegan, history: this.history, coach: this.coach, world: this.world, finds: this.finds, genes: Array.from(b.genes),
+        generation: b.generation, score: b.score, distance: b.distance, reached: this.generation, record: this.record, help: this.help, familyBegan: this.familyBegan, history: this.history, coach: this.coach, world: this.world, lessons: this.lessons, finds: this.finds, genes: Array.from(b.genes),
         ability: b.ability, family: this.evo.save(), story: this.story.map(c => Object.assign({}, c, { genes: Array.from(c.genes) })),
       };
     }
     restore(d) {
+      this.lessons = (d.lessons || []).map(l => Object.assign({}, l));
       if (d.world) this.world = Object.assign({}, d.world);
       if (d.family) this.evo.resume(d.family, d.reached); else this.evo.startFrom(d.genes, d.reached);
       this.best = { genes: Float64Array.from(d.genes), score: d.score, distance: d.distance, generation: d.generation, ability: d.ability || CM.Story.abilityFrom(this.recheck(d.genes).map(j => run(j, this.challenge))) };
@@ -890,18 +1121,25 @@ globalThis.CM = { planck: globalThis.planck };
 
   const coach = c => !!c && Object.keys(CM.Scoring.COACH).every(k => num(c[k]) && c[k] >= 0 && c[k] <= 1);
   const world = w => !!w && num(w.gravity) && w.gravity >= 0.1 && w.gravity <= 2 && num(w.grip) && w.grip >= 0.05 && w.grip <= 1.5;
+  const lesson = l => !!l && ['shove', 'ramp', 'box', 'ball'].includes(l.kind) && num(l.level) && l.level > 0 && l.level <= 1 && (l.kind !== 'shove' || (num(l.left) && num(l.right) && l.left >= 0 && l.right >= 0 && l.left <= 200 && l.right <= 200));
   const find = f => !!f && whole(f.generation) && typeof f.text === 'string' && f.text.length < 200;
 
   /* Returns the data if it really is one of his brains, otherwise null. Brains from the
      old cartoon man are politely refused, because his body was different. */
+  function openEyes(d) { // brains saved before he could see ahead
+    const w = CM.BrainSpec.widen; if (!d || !Array.isArray(d.genes)) return d;
+    d.genes = w(d.genes); if (d.family) for (const k of ['recipe', 'spread', 'pathS', 'pathC']) if (Array.isArray(d.family[k])) d.family[k] = w(d.family[k], k === 'spread' ? 1 : 0);
+    if (Array.isArray(d.story)) for (const c of d.story) if (c && Array.isArray(c.genes)) c.genes = w(c.genes);
+    return d;
+  }
   function check(d) {
     const ok = d && d.kind === KIND && d.version === VERSION && genes(d.genes) && [d.generation, d.reached].every(whole) && [d.score, d.distance, d.record, d.help].every(num)
       && Array.isArray(d.history) && d.history.every(p => p && whole(p.generation) && [p.best, p.average, p.score].every(num))
-      && (d.ability == null || ability(d.ability)) && (d.family == null || family(d.family)) && (d.coach == null || coach(d.coach)) && (d.world == null || world(d.world)) && (d.finds == null || (Array.isArray(d.finds) && d.finds.every(find))) && (d.story == null || (Array.isArray(d.story) && d.story.every(chapter)));
+      && (d.ability == null || ability(d.ability)) && (d.family == null || family(d.family)) && (d.coach == null || coach(d.coach)) && (d.world == null || world(d.world)) && (d.lessons == null || (Array.isArray(d.lessons) && d.lessons.length <= 4 && d.lessons.every(lesson))) && (d.finds == null || (Array.isArray(d.finds) && d.finds.every(find))) && (d.story == null || (Array.isArray(d.story) && d.story.every(chapter)));
     return ok ? d : null;
   }
   const pack = training => JSON.stringify(Object.assign({ kind: KIND, version: VERSION }, training.save()));
-  const unpack = text => { try { return check(JSON.parse(text)); } catch (e) { return null; } };
+  const unpack = text => { try { return check(openEyes(JSON.parse(text))); } catch (e) { return null; } };
 
   /* Browsers can refuse storage (private windows, full disk), so every call reports whether it worked. */
   const attempt = f => { try { return f(); } catch (e) { return false; } };
@@ -946,146 +1184,6 @@ globalThis.CM = { planck: globalThis.planck };
     }
   }
   CM.Crew = Crew;
-})(globalThis.CM);
-
-</script>
-<!-- src/sandbox.js -->
-<script>
-/* SANDBOX — one dummy you can poke, plus the boxes, balls and ramps around him. He is run by his own brain, with no
-   harness, no score and no clock. Objects are ordinary physics bodies. Drawing reads the same sizes used here. */
-(function (CM) {
-  'use strict';
-  const P = CM.Physics, pl = CM.planck, V = (x, y) => new pl.Vec2(x, y), S = P.SKIN;
-  const MOST = 20, THINK_EVERY = 4;
-  const SIZES = {
-    box: [{ size: 0.33, kg: 12, colour: 'white' }, { size: 0.24, kg: 5, colour: 'orange' }], // turn and turn about, as in the picture
-    ball: [{ r: 0.11, kg: 1, colour: 'white' }],
-    ramp: [{ length: 1.5, height: 0.35, colour: 'orange' }],
-  };
-  const corners = h => [[-h, -h], [h, -h], [h, h], [-h, h]];
-  const wedge = p => [[-p.length / 2, 0], [p.length / 2, 0], [p.length / 2, p.height]];
-  const outline = p => (p.kind === 'box' ? corners(p.size / 2) : p.kind === 'ramp' ? wedge(p) : null);
-
-  /* How far a point is from a part's outline: 0 or less means inside. */
-  function distanceTo(shape, x, y) {
-    let best = 1e9;
-    for (const [x1, y1, r1, x2, y2, r2] of shape) {
-      const dx = x2 - x1, dy = y2 - y1, t = Math.max(0, Math.min(1, ((x - x1) * dx + (y - y1) * dy) / (dx * dx + dy * dy)));
-      best = Math.min(best, Math.hypot(x - x1 - t * dx, y - y1 - t * dy) - r1 - t * (r2 - r1));
-    }
-    return best;
-  }
-  const FRONT_FIRST = ['handR', 'foreArmR', 'upperArmR', 'head', 'thighR', 'shinR', 'toesR', 'footR', 'torso', 'pelvis', 'thighL', 'shinL', 'toesL', 'footL', 'upperArmL', 'foreArmL', 'handL'];
-
-  class Sandbox {
-    /* keep: what an earlier sandbox's carry() returned, so objects stay put when a new dummy steps in. */
-    constructor(genes, seed, world, keep) {
-      const props = keep ? keep.props : [];
-      this.body = new P.Ragdoll({ rand: CM.randomiser(seed), world, startX: this._clearSpot(keep ? keep.x : 0, props) });
-      this.brain = new CM.Brain(genes); this.sense = this.body.sense(); this.startX = this.sense.hipX;
-      this.tick = 0; this.fallen = false; this.wobbling = 0; this.rest = 0; this.props = []; this.shoves = []; this.held = null;
-      this.made = keep ? keep.made : 0;
-      for (const p of props) this._put(p);
-    }
-    get done() { return this.fallen; }
-    get distance() { return this.sense.hipX - this.startX; }
-    pose() { return this.body.pose(); }
-
-    _clearSpot(x, props) {
-      x = Math.max(-50, Math.min(380, x));
-      const blocked = () => props.some(p => { const half = (p.length || p.size * 1.42 || p.r * 2) / 2; return p.y < 2.2 && Math.abs(p.x - x) < half + 0.6; });
-      while (blocked() && x > -55) x -= 0.2;
-      return x;
-    }
-    carry() {
-      return { made: this.made, x: this.sense.hipX - 0.4, props: this.props.map(p => { const b = p.body, at = b.getPosition(), v = b.getLinearVelocity(), { body, before, ...plain } = p; return Object.assign(plain, { x: at.x, y: at.y, angle: b.getAngle(), vx: v.x, vy: v.y, spin: b.getAngularVelocity() }); }) };
-    }
-
-    /* ---------- Objects ---------- */
-    add(kind, x) {
-      if (this.props.length >= MOST) return false;
-      const kinds = SIZES[kind], p = Object.assign({ kind, x, y: 0, angle: 0 }, kinds[kind === 'box' ? this.made++ % kinds.length : 0]);
-      if (kind !== 'ramp') { p.y = 1.6; for (const q of this.props) { const at = q.body.getPosition(); if (Math.abs(at.x - x) < 0.5) p.y = Math.max(p.y, at.y + 0.6); } }
-      this._put(p); return true;
-    }
-    _put(spec) {
-      const w = this.body.world, p = Object.assign({}, spec), fixed = p.kind === 'ramp';
-      const b = p.body = w.createBody({ type: fixed ? 'static' : 'dynamic', position: V(p.x, p.y), angle: p.angle, angularDamping: 0.3 });
-      b.prop = p;
-      if (p.kind === 'ball') b.createFixture(new pl.Circle(V(0, 0), p.r), { density: p.kg / (Math.PI * p.r * p.r), friction: 0.6, restitution: 0.55 });
-      if (p.kind === 'box') b.createFixture(new pl.Polygon(corners(p.size / 2 - S).map(c => V(c[0], c[1]))), { density: p.kg / (p.size - 2 * S) ** 2, friction: 0.5 });
-      if (p.kind === 'ramp') { const h = p.length / 2; b.createFixture(new pl.Polygon([V(-h, -S), V(-h, -0.2), V(h - S, -0.2), V(h - S, p.height - S)]), { friction: this.body.floorFriction() }); }
-      if (!fixed) { b.setLinearVelocity(V(p.vx || 0, p.vy || 0)); b.setAngularVelocity(p.spin || 0); }
-      this.props.push(p); this.body.ramps = this.props.filter(q => q.kind === 'ramp');
-    }
-    remove(p) {
-      if (this.held && this.held.prop === p) this.release();
-      this.shoves = this.shoves.filter(s => s.body !== p.body);
-      this.body.world.destroyBody(p.body); this.props = this.props.filter(q => q !== p); this.body.ramps = this.props.filter(q => q.kind === 'ramp');
-    }
-    setWorld(world) { this.body.setWorld(world); for (const p of this.body.ramps) for (let f = p.body.getFixtureList(); f; f = f.getNext()) f.setFriction(this.body.floorFriction()); this.body.refreshGrip(); }
-
-    /* ---------- What is under the pointer? ---------- */
-    pick(x, y, slack = 0.05, propsOnly = false) {
-      let best = null, near = slack;
-      if (!propsOnly) for (const n of FRONT_FIRST) {
-        const b = this.body.parts[n], q = b.getLocalPoint(V(x, y)), d = distanceTo(P.PARTS[n.replace(/[LR]$/, '')].shape, q.x, q.y);
-        if (d <= 0) return { body: b, part: n }; if (d < near) { near = d; best = { body: b, part: n }; }
-      }
-      for (const p of [...this.props].reverse()) {
-        const q = p.body.getLocalPoint(V(x, y)); let d;
-        if (p.kind === 'ball') d = Math.hypot(q.x, q.y) - p.r;
-        else if (p.kind === 'box') d = Math.max(Math.abs(q.x), Math.abs(q.y)) - p.size / 2;
-        else d = Math.max(-q.y, Math.abs(q.x) - p.length / 2, q.y - p.height * (q.x / p.length + 0.5));
-        if (d <= 0) return { body: p.body, prop: p }; if (d < near) { near = d; best = { body: p.body, prop: p }; }
-      }
-      return best;
-    }
-
-    /* ---------- Hands ---------- */
-    grab(x, y) {
-      const hit = this.pick(x, y); if (!hit) return null;
-      this.release(); this.held = hit;
-      if (hit.prop && hit.prop.kind === 'ramp') { hit.offset = hit.body.getPosition().x - x; return hit; }
-      // A firm, springy hold, equally firm whichever part you take: strong enough to lift all of him, not to pull him apart.
-      const load = hit.prop ? hit.prop.kg : 75, m = hit.body.getMass(), k = load * (2 * Math.PI * 3) ** 2, w = Math.sqrt(k / m);
-      hit.body.setAwake(true);
-      hit.joint = this.body.world.createJoint(new pl.MouseJoint({ maxForce: load * 9.81 * (hit.prop ? 12 : 3), frequencyHz: w / (2 * Math.PI), dampingRatio: 0.7 * load * 2 * Math.PI * 3 / (m * w) }, this.body.ground, hit.body, V(x, y)));
-      hit.joint.setTarget(V(x, y)); return hit;
-    }
-    drag(x, y) {
-      const h = this.held; if (!h) return;
-      if (h.joint) { h.body.setAwake(true); h.joint.setTarget(V(x, Math.max(0.02, y))); } else h.target = Math.max(-50, Math.min(380, x + h.offset));
-    }
-    release() { if (this.held && this.held.joint) this.body.world.destroyJoint(this.held.joint); this.held = null; }
-
-    /* A shove, in newton-seconds, spread over a tenth of a second like a real one. 75 would change his speed by 1 m/s. */
-    push(hit, x, y, ix, iy) {
-      const m = hit.body.getMass(), size = Math.hypot(ix, iy) || 1, k = Math.min(1, (hit.prop ? m * 5 : 200 * Math.min(1, m / 3)) / size);
-      if (hit.prop && hit.prop.kind === 'ramp') return;
-      this.shoves.push({ body: hit.body, at: hit.body.getLocalPoint(V(x, y)), fx: ix * k * 10, fy: iy * k * 10, left: 12 });
-    }
-
-    step() {
-      const b = this.body, think = this.tick++ % THINK_EVERY === 0;
-      if (think) {
-        const s = this.sense = b.sense();
-        if (!this.fallen) {
-          b.command(this.brain.think(s));
-          const lost = Math.abs(s.lean) > 1.2 || s.hipHeight < 0.5;
-          this.wobbling = lost && !this.held ? this.wobbling + THINK_EVERY * P.STEP : 0;
-          if (s.crashed || this.wobbling > 0.8) { this.fallen = true; b.goLimp(); }
-        }
-      }
-      for (const s of this.shoves) { s.body.applyForce(V(s.fx, s.fy), s.body.getWorldPoint(s.at), true); s.left--; }
-      this.shoves = this.shoves.filter(s => s.left > 0);
-      const h = this.held;
-      if (h && h.target !== undefined) { const x = h.body.getPosition().x, d = h.target - x; if (Math.abs(d) > 1e-4) { h.body.setPosition(V(x + Math.max(-0.02, Math.min(0.02, d)), 0)); b.wake(); } }
-      b.step();
-      this.rest = this.fallen && !h && !this.shoves.length ? this.rest + P.STEP : 0;
-    }
-  }
-  CM.Sandbox = Sandbox; CM.Props = { outline, MOST };
 })(globalThis.CM);
 
 </script>
@@ -1321,13 +1419,13 @@ globalThis.CM = { planck: globalThis.planck };
 
   function begin(saved) {
     const coach = training && training.coach, world = training && training.world; training = new CM.Training(newSeed(), challenge);
-    if (saved) training.restore(saved); else if (coach) { training.coach = Object.assign({}, coach); training.world = Object.assign({}, world); }
+    if (saved) training.restore(saved); else if (coach) { training.coach = Object.assign({}, coach); training.world = Object.assign({}, world); training.lessons = []; }
     race = null; setView('crowd'); gather(); showCoach(); showLab(); shownFinds = -1;
     if (fast && !paused) practise();
   }
   function gather() { // put the current generation on screen
     const jobs = training.jobs();
-    crowd = { generation: training.generation, training, trials: jobs.map(j => new CM.Trial(j.genes, j.seed, challenge, j.help, false, j.coach, j.world)) };
+    crowd = { generation: training.generation, training, trials: jobs.map(j => new CM.Trial(j.genes, j.seed, challenge, j.help, false, j.coach, j.world, j.lesson)) };
     lead = crowd.trials[0];
   }
   function progressed() { if (performance.now() - savedAt > 2000) autosave(); }
@@ -1442,8 +1540,31 @@ globalThis.CM = { planck: globalThis.planck };
     put('gen', `Generation ${generation}`);
     put('latest', last ? `Best of the last 50: No. ${last.who || '?'} went ${last.best.toFixed(1)} m` + (last.ending ? `, then ${CM.Story.ENDINGS[last.ending][1]}` : '') + `. Furthest ever: ${training.record.toFixed(1)} m.` : 'Fifty random brains are having their first go.');
     $('gauge').style.width = help * 100 + '%'; put('held', help > 0 ? `Harness ${percent(help)}` : 'Harness gone. All his own work');
+    lessons();
     if (shownFinds === finds.length) return; shownFinds = finds.length;
     $('finds').replaceChildren(...finds.slice(-6).reverse().map(f => { const li = document.createElement('li'), b = document.createElement('b'); b.textContent = `Gen ${f.generation} `; li.append(b, f.text); return li; }));
+  }
+
+  /* What he is learning to handle, because of what you did to him. */
+  const rows = {};
+  function lessons() {
+    const w = training.world, now = {};
+    if (w.gravity !== 1) now.gravity = { name: w.gravity < 1 ? 'Weaker gravity' : 'Stronger gravity', level: 1, note: LAB.gravity.text(Math.round(w.gravity * 100)) };
+    if (w.grip !== 1) now.grip = { name: w.grip < 1 ? 'A slippery floor' : 'A grippy floor', level: 1, note: LAB.grip.text(Math.round(w.grip * 100)) };
+    for (const l of training.lessons) now[l.kind] = { name: CM.Story.LESSONS[l.kind].name, level: l.level, stop: true, note: training.help > 0 ? 'starts when he can walk without the harness' : `${Math.round(l.level * 100)}% of ${l.kind === 'shove' ? 'your push' : 'full size'}` + (l.coped === undefined ? '' : `, ${l.coped} of 50 stayed up`) };
+    const last = training.history[training.history.length - 1]; for (const k of ['gravity', 'grip']) if (now[k] && last && last.stayed !== undefined) now[k].note += `, ${last.stayed} of 50 stayed up`;
+    $('lessons').hidden = !Object.keys(now).length;
+    for (const k in rows) if (!now[k]) { rows[k].row.remove(); delete rows[k]; }
+    for (const k in now) {
+      let r = rows[k];
+      if (!r) {
+        const el = (t, c) => { const e = document.createElement(t); if (c) e.className = c; return e; }; r = rows[k] = { row: el('div', 'lesson'), name: el('b'), note: el('span'), bar: el('div') };
+        const track = el('div', 'track'); track.append(r.bar); r.row.append(r.name, r.note, track);
+        if (now[k].stop) { const b = el('button'); b.textContent = 'Stop'; b.setAttribute('aria-label', 'Stop practising: ' + now[k].name); b.onclick = () => training.drop(k); r.row.prepend(b); }
+        $('lessons').append(r.row);
+      }
+      if (r.name.textContent !== now[k].name) r.name.textContent = now[k].name; if (r.note.textContent !== now[k].note) r.note.textContent = now[k].note; r.bar.style.width = (training.help > 0 && now[k].stop ? 0 : now[k].level * 100) + '%';
+    }
   }
 
   /* ---------- Coaching ---------- */
@@ -1489,19 +1610,20 @@ globalThis.CM = { planck: globalThis.planck };
     if (hand.kind === 'push') {
       hand.at = where(e); moveHand(); const [x1, y1, x2, y2] = hand.arrow; let ix = (x2 - x1) * 200, iy = (y2 - y1) * 200;
       if (Math.hypot(ix, iy) < 12) { ix = x1 < hand.hit.body.getWorldCenter().x ? 60 : -60; iy = 0; } // a quick tap: a nudge away from the side you tapped
-      solo.push(hand.hit, x1, y1, ix, iy);
+      solo.push(hand.hit, x1, y1, ix, iy); if (hand.hit.part) taughtShove(ix);
     }
     dropHand();
   };
   canvas.onpointercancel = dropHand;
-  canvas.onkeydown = e => { const way = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!way || paused || !ready()) return; e.preventDefault(); const b = solo.body.parts.torso, c = b.getWorldCenter(); solo.push({ body: b }, c.x, c.y, way * 60, 0); };
+  canvas.onkeydown = e => { const way = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!way || paused || !ready()) return; e.preventDefault(); const b = solo.body.parts.torso, c = b.getWorldCenter(); solo.push({ body: b }, c.x, c.y, way * 60, 0); taughtShove(way * 60); };
+  const taughtShove = ix => { const n = Math.min(200, Math.abs(ix)); if (n > 10) training.teach('shove', ix > 0 ? { right: n } : { left: n }); };
   function choose(next) { tool = next; for (const t of ['grab', 'push', 'remove']) press('t-' + t, t === tool); }
   for (const t of ['grab', 'push', 'remove']) $('t-' + t).onclick = () => { dropHand(); choose(t); };
   for (const kind of ['box', 'ball', 'ramp']) $('t-' + kind).onclick = () => {
     if (!ready()) return;
     const ahead = kind === 'ramp' ? 2 : 1 + Math.random() * 0.3;
     if (!solo.add(kind, solo.body.parts.pelvis.getPosition().x + ahead)) return say(`That is the most the lab can hold (${CM.Props.MOST}). Remove something first.`);
-    dropHand(); choose('grab');
+    training.teach(kind); dropHand(); choose('grab');
   };
   $('clear').onclick = () => { if (solo) for (const p of [...solo.props]) solo.remove(p); if (kept) kept.props = []; };
 

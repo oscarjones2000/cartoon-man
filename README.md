@@ -13,7 +13,8 @@ Last time's learner is kept: press **Carry on** to bring him back. This is still
 
 ## How reliably he learns
 
-Ten fresh random starts, on the real page in a real browser on a 4-core machine: all ten learned a wobbly walk (at least
+Measured on an earlier version (kept in `versions/2-live-learning`), before he had eyes and before the stronger
+coaching rewards. Ten fresh random starts, on the real page in a real browser on a 4-core machine: all ten learned a wobbly walk (at least
 5 metres and 8 steps on average, over 20 new starts with no harness), in 52 to 124 seconds.
 
 ## How he learns

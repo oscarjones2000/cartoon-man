@@ -35,8 +35,8 @@
     _child() { return this.recipe.map((r, i) => r + this.tweak * Math.sqrt(this.spread[i]) * this.gauss()); }
 
     /* The goal has changed: widen the search a little and forget which way was "forwards". */
-    stir() {
-      this.tweak = Math.max(this.tweak, 0.05); for (let i = 0; i < this.size; i++) { this.pathS[i] = this.pathC[i] = 0; this.spread[i] = Math.max(this.spread[i], 0.2); }
+    stir(least = 0.05) {
+      this.tweak = Math.max(this.tweak, least); for (let i = 0; i < this.size; i++) { this.pathS[i] = this.pathC[i] = 0; this.spread[i] = Math.max(this.spread[i], 0.2); }
       this.population = this.population.map((_, i) => (i ? this._child() : Float64Array.from(this.recipe)));
     }
 

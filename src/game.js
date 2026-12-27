@@ -15,13 +15,13 @@
 
   function begin(saved) {
     const coach = training && training.coach, world = training && training.world; training = new CM.Training(newSeed(), challenge);
-    if (saved) training.restore(saved); else if (coach) { training.coach = Object.assign({}, coach); training.world = Object.assign({}, world); }
+    if (saved) training.restore(saved); else if (coach) { training.coach = Object.assign({}, coach); training.world = Object.assign({}, world); training.lessons = []; }
     race = null; setView('crowd'); gather(); showCoach(); showLab(); shownFinds = -1;
     if (fast && !paused) practise();
   }
   function gather() { // put the current generation on screen
     const jobs = training.jobs();
-    crowd = { generation: training.generation, training, trials: jobs.map(j => new CM.Trial(j.genes, j.seed, challenge, j.help, false, j.coach, j.world)) };
+    crowd = { generation: training.generation, training, trials: jobs.map(j => new CM.Trial(j.genes, j.seed, challenge, j.help, false, j.coach, j.world, j.lesson)) };
     lead = crowd.trials[0];
   }
   function progressed() { if (performance.now() - savedAt > 2000) autosave(); }
@@ -136,8 +136,31 @@
     put('gen', `Generation ${generation}`);
     put('latest', last ? `Best of the last 50: No. ${last.who || '?'} went ${last.best.toFixed(1)} m` + (last.ending ? `, then ${CM.Story.ENDINGS[last.ending][1]}` : '') + `. Furthest ever: ${training.record.toFixed(1)} m.` : 'Fifty random brains are having their first go.');
     $('gauge').style.width = help * 100 + '%'; put('held', help > 0 ? `Harness ${percent(help)}` : 'Harness gone. All his own work');
+    lessons();
     if (shownFinds === finds.length) return; shownFinds = finds.length;
     $('finds').replaceChildren(...finds.slice(-6).reverse().map(f => { const li = document.createElement('li'), b = document.createElement('b'); b.textContent = `Gen ${f.generation} `; li.append(b, f.text); return li; }));
+  }
+
+  /* What he is learning to handle, because of what you did to him. */
+  const rows = {};
+  function lessons() {
+    const w = training.world, now = {};
+    if (w.gravity !== 1) now.gravity = { name: w.gravity < 1 ? 'Weaker gravity' : 'Stronger gravity', level: 1, note: LAB.gravity.text(Math.round(w.gravity * 100)) };
+    if (w.grip !== 1) now.grip = { name: w.grip < 1 ? 'A slippery floor' : 'A grippy floor', level: 1, note: LAB.grip.text(Math.round(w.grip * 100)) };
+    for (const l of training.lessons) now[l.kind] = { name: CM.Story.LESSONS[l.kind].name, level: l.level, stop: true, note: training.help > 0 ? 'starts when he can walk without the harness' : `${Math.round(l.level * 100)}% of ${l.kind === 'shove' ? 'your push' : 'full size'}` + (l.coped === undefined ? '' : `, ${l.coped} of 50 stayed up`) };
+    const last = training.history[training.history.length - 1]; for (const k of ['gravity', 'grip']) if (now[k] && last && last.stayed !== undefined) now[k].note += `, ${last.stayed} of 50 stayed up`;
+    $('lessons').hidden = !Object.keys(now).length;
+    for (const k in rows) if (!now[k]) { rows[k].row.remove(); delete rows[k]; }
+    for (const k in now) {
+      let r = rows[k];
+      if (!r) {
+        const el = (t, c) => { const e = document.createElement(t); if (c) e.className = c; return e; }; r = rows[k] = { row: el('div', 'lesson'), name: el('b'), note: el('span'), bar: el('div') };
+        const track = el('div', 'track'); track.append(r.bar); r.row.append(r.name, r.note, track);
+        if (now[k].stop) { const b = el('button'); b.textContent = 'Stop'; b.setAttribute('aria-label', 'Stop practising: ' + now[k].name); b.onclick = () => training.drop(k); r.row.prepend(b); }
+        $('lessons').append(r.row);
+      }
+      if (r.name.textContent !== now[k].name) r.name.textContent = now[k].name; if (r.note.textContent !== now[k].note) r.note.textContent = now[k].note; r.bar.style.width = (training.help > 0 && now[k].stop ? 0 : now[k].level * 100) + '%';
+    }
   }
 
   /* ---------- Coaching ---------- */
@@ -183,19 +206,20 @@
     if (hand.kind === 'push') {
       hand.at = where(e); moveHand(); const [x1, y1, x2, y2] = hand.arrow; let ix = (x2 - x1) * 200, iy = (y2 - y1) * 200;
       if (Math.hypot(ix, iy) < 12) { ix = x1 < hand.hit.body.getWorldCenter().x ? 60 : -60; iy = 0; } // a quick tap: a nudge away from the side you tapped
-      solo.push(hand.hit, x1, y1, ix, iy);
+      solo.push(hand.hit, x1, y1, ix, iy); if (hand.hit.part) taughtShove(ix);
     }
     dropHand();
   };
   canvas.onpointercancel = dropHand;
-  canvas.onkeydown = e => { const way = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!way || paused || !ready()) return; e.preventDefault(); const b = solo.body.parts.torso, c = b.getWorldCenter(); solo.push({ body: b }, c.x, c.y, way * 60, 0); };
+  canvas.onkeydown = e => { const way = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!way || paused || !ready()) return; e.preventDefault(); const b = solo.body.parts.torso, c = b.getWorldCenter(); solo.push({ body: b }, c.x, c.y, way * 60, 0); taughtShove(way * 60); };
+  const taughtShove = ix => { const n = Math.min(200, Math.abs(ix)); if (n > 10) training.teach('shove', ix > 0 ? { right: n } : { left: n }); };
   function choose(next) { tool = next; for (const t of ['grab', 'push', 'remove']) press('t-' + t, t === tool); }
   for (const t of ['grab', 'push', 'remove']) $('t-' + t).onclick = () => { dropHand(); choose(t); };
   for (const kind of ['box', 'ball', 'ramp']) $('t-' + kind).onclick = () => {
     if (!ready()) return;
     const ahead = kind === 'ramp' ? 2 : 1 + Math.random() * 0.3;
     if (!solo.add(kind, solo.body.parts.pelvis.getPosition().x + ahead)) return say(`That is the most the lab can hold (${CM.Props.MOST}). Remove something first.`);
-    dropHand(); choose('grab');
+    training.teach(kind); dropHand(); choose('grab');
   };
   $('clear').onclick = () => { if (solo) for (const p of [...solo.props]) solo.remove(p); if (kept) kept.props = []; };
 

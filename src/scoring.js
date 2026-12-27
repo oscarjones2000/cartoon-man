@@ -19,8 +19,10 @@
      always counts. These only shade it. Knees, arms and heels start at 0: nobody asks him to be neat unless you do. */
   const COACH = { speed: 0.5, upright: 0.3, knees: 0, arms: 0, heels: 0, energy: 0.1 };
   const FEATURES = { bendsKnee: 'knees', armsOpposite: 'arms', heelFirst: 'heels' }; // which slider rewards which habit
-  const EXTRA = 1.5; // a slider at full makes a step done that way worth this much more
-  const topSpeed = c => 0.6 + 1.4 * c.speed; // metres a second that still earn points
+  const EXTRA = 5; // a slider at full makes a step done that way worth up to this much more
+  // Metres a second that still earn points: a stroll at 0, a brisk walk at the start setting, a flat-out run at full.
+  const topSpeed = c => (c.speed <= 0.5 ? 0.6 + 1.4 * c.speed : 1.3 + 3.8 * (c.speed - 0.5));
+  const strict = c => 1 + 4 * Math.max(0, c - 0.3); // how harshly stooping is marked; 1 at the start setting
   const share = (v, none, full) => Math.max(0, Math.min(1, (v - none) / (full - none)));
 
   class WalkScorer {
@@ -71,13 +73,13 @@
               const swing = Math.min(sh[1 - i] - was[1 - i], was[i] - sh[i]), middle = Math.abs(sh[0] + sh[1]) / 2;
               this.arms = sh;
               const now = {
-                bendsKnee: share(g.bend, 0.35, 1.0),
-                heelFirst: f.heel && !f.toes ? share(f.pitch, 0, 0.2) : 0,
+                bendsKnee: share(g.bend, 0.35, 2.0), // "full" is exaggerated on purpose: knees right up,
+                heelFirst: f.heel && !f.toes ? share(f.pitch, 0, 0.5) : 0, // toes pointing at the ceiling,
                 toePush: g.push,
-                armsOpposite: share(swing, 0.03, 0.5) * (1 - share(middle, 0.1, 0.6)),
+                armsOpposite: share(swing, 0.03, 1.5) * (1 - share(middle, 0.2, 1.0)), // and arms swinging like a soldier's
               };
               // While training, "nearly heel first" earns part marks, so there is a slope to climb. The reported figure stays strict.
-              const marks = Object.assign({}, now, { heelFirst: Math.max(now.heelFirst, 0.7 * share(f.pitch, -0.25, 0.2)) });
+              const marks = Object.assign({}, now, { heelFirst: Math.max(now.heelFirst, 0.5 * share(f.pitch, -0.25, 0.4)) });
               let worth = 1;
               for (const k in now) { // no limping: most of the credit goes to what BOTH legs do
                 this.style[k] += now[k]; this.bySide[k][i] += now[k];
@@ -116,7 +118,7 @@
         calm: 1 / (1 + (0.02 + 0.1 * c.energy) * c.energy * this.effort / secs),                 // thrashing about
         grounded: 1 / (1 + k.hop * this.flight / secs),             // hopping or leaping
         gripped: 1 / (1 + k.skid * this.slid / secs),                 // feet skating on the floor
-        posture: 1 - c.upright * (1 - Math.max(0.1, Math.min(1, this.upright / secs))),      // stooping
+        posture: 1 - c.upright * (1 - Math.max(0.1, Math.min(1, this.upright / secs)) ** strict(c.upright)),      // stooping
         tall: 1 - c.upright * (1 - Math.max(0.2, Math.min(1, this.tall / secs))),            // creeping along in a crouch
         standing: this.ending === 'finished' ? 1 : k.fall,              // falling over, or giving up and standing still
       };
@@ -124,7 +126,9 @@
       for (const n in kept) score *= n === 'standing' ? kept[n] : 1 - (1 - kept[n]) * this.strict;
       const style = {}; for (const n in this.style) style[n] = this.steps ? this.style[n] / this.steps : 0;
       const bySide = {}; for (const n in this.bySide) bySide[n] = this.bySide[n].map((v, i) => (this.sideSteps[i] ? v / this.sideSteps[i] : 0));
-      return { score, bySide, parts: Object.assign({}, earned, kept), style, distance: this.distance, walked: this.stepped, steps: this.steps, time: this.time, fell: this.fell, slid: this.slid, flight: this.flight, posture: this.upright / secs, effort: this.effort / secs, reason: this.reason, ending: this.ending };
+      // What the meters on the page show, each 0 to 1.
+      const habits = { speed: Math.min(1, this.distance / secs / 3), upright: Math.min(1, this.upright / secs), knees: style.bendsKnee, arms: style.armsOpposite, heels: style.heelFirst, energy: 1 / (1 + this.effort / secs / 30) };
+      return { habits, score, bySide, parts: Object.assign({}, earned, kept), style, distance: this.distance, walked: this.stepped, steps: this.steps, time: this.time, fell: this.fell, slid: this.slid, flight: this.flight, posture: this.upright / secs, effort: this.effort / secs, reason: this.reason, ending: this.ending };
     }
   }
 

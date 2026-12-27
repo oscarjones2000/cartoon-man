@@ -11,18 +11,25 @@
 
   const coach = c => !!c && Object.keys(CM.Scoring.COACH).every(k => num(c[k]) && c[k] >= 0 && c[k] <= 1);
   const world = w => !!w && num(w.gravity) && w.gravity >= 0.1 && w.gravity <= 2 && num(w.grip) && w.grip >= 0.05 && w.grip <= 1.5;
+  const lesson = l => !!l && ['shove', 'ramp', 'box', 'ball'].includes(l.kind) && num(l.level) && l.level > 0 && l.level <= 1 && (l.kind !== 'shove' || (num(l.left) && num(l.right) && l.left >= 0 && l.right >= 0 && l.left <= 200 && l.right <= 200));
   const find = f => !!f && whole(f.generation) && typeof f.text === 'string' && f.text.length < 200;
 
   /* Returns the data if it really is one of his brains, otherwise null. Brains from the
      old cartoon man are politely refused, because his body was different. */
+  function openEyes(d) { // brains saved before he could see ahead
+    const w = CM.BrainSpec.widen; if (!d || !Array.isArray(d.genes)) return d;
+    d.genes = w(d.genes); if (d.family) for (const k of ['recipe', 'spread', 'pathS', 'pathC']) if (Array.isArray(d.family[k])) d.family[k] = w(d.family[k], k === 'spread' ? 1 : 0);
+    if (Array.isArray(d.story)) for (const c of d.story) if (c && Array.isArray(c.genes)) c.genes = w(c.genes);
+    return d;
+  }
   function check(d) {
     const ok = d && d.kind === KIND && d.version === VERSION && genes(d.genes) && [d.generation, d.reached].every(whole) && [d.score, d.distance, d.record, d.help].every(num)
       && Array.isArray(d.history) && d.history.every(p => p && whole(p.generation) && [p.best, p.average, p.score].every(num))
-      && (d.ability == null || ability(d.ability)) && (d.family == null || family(d.family)) && (d.coach == null || coach(d.coach)) && (d.world == null || world(d.world)) && (d.finds == null || (Array.isArray(d.finds) && d.finds.every(find))) && (d.story == null || (Array.isArray(d.story) && d.story.every(chapter)));
+      && (d.ability == null || ability(d.ability)) && (d.family == null || family(d.family)) && (d.coach == null || coach(d.coach)) && (d.world == null || world(d.world)) && (d.lessons == null || (Array.isArray(d.lessons) && d.lessons.length <= 4 && d.lessons.every(lesson))) && (d.finds == null || (Array.isArray(d.finds) && d.finds.every(find))) && (d.story == null || (Array.isArray(d.story) && d.story.every(chapter)));
     return ok ? d : null;
   }
   const pack = training => JSON.stringify(Object.assign({ kind: KIND, version: VERSION }, training.save()));
-  const unpack = text => { try { return check(JSON.parse(text)); } catch (e) { return null; } };
+  const unpack = text => { try { return check(openEyes(JSON.parse(text))); } catch (e) { return null; } };
 
   /* Browsers can refuse storage (private windows, full disk), so every call reports whether it worked. */
   const attempt = f => { try { return f(); } catch (e) { return false; } };

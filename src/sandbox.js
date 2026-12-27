@@ -13,6 +13,18 @@
   const wedge = p => [[-p.length / 2, 0], [p.length / 2, 0], [p.length / 2, p.height]];
   const outline = p => (p.kind === 'box' ? corners(p.size / 2) : p.kind === 'ramp' ? wedge(p) : null);
 
+  function put(doll, spec) {
+    const w = doll.world, p = Object.assign({}, spec), fixed = p.kind === 'ramp';
+    const b = p.body = w.createBody({ type: fixed ? 'static' : 'dynamic', position: V(p.x, p.y), angle: p.angle, angularDamping: 0.3 });
+    b.prop = p;
+    if (p.kind === 'ball') b.createFixture(new pl.Circle(V(0, 0), p.r), { density: p.kg / (Math.PI * p.r * p.r), friction: 0.6, restitution: 0.55 });
+    if (p.kind === 'box') b.createFixture(new pl.Polygon(corners(p.size / 2 - S).map(c => V(c[0], c[1]))), { density: p.kg / (p.size - 2 * S) ** 2, friction: 0.5 });
+    if (p.kind === 'ramp') { const h = p.length / 2; b.createFixture(new pl.Polygon([V(-h, -S), V(-h, -0.2), V(h - S, -0.2), V(h - S, p.height - S)]), { friction: doll.floorFriction() }); }
+    if (!fixed) { b.setLinearVelocity(V(p.vx || 0, p.vy || 0)); b.setAngularVelocity(p.spin || 0); }
+    doll.props.push(p); doll.ramps = doll.props.filter(q => q.kind === 'ramp');
+    return p;
+  }
+
   /* How far a point is from a part's outline: 0 or less means inside. */
   function distanceTo(shape, x, y) {
     let best = 1e9;
@@ -30,10 +42,11 @@
       const props = keep ? keep.props : [];
       this.body = new P.Ragdoll({ rand: CM.randomiser(seed), world, startX: this._clearSpot(keep ? keep.x : 0, props) });
       this.brain = new CM.Brain(genes); this.sense = this.body.sense(); this.startX = this.sense.hipX;
-      this.tick = 0; this.fallen = false; this.wobbling = 0; this.rest = 0; this.props = []; this.shoves = []; this.held = null;
+      this.tick = 0; this.fallen = false; this.wobbling = 0; this.rest = 0; this.shoves = []; this.held = null;
       this.made = keep ? keep.made : 0;
-      for (const p of props) this._put(p);
+      for (const p of props) put(this.body, p);
     }
+    get props() { return this.body.props; }
     get done() { return this.fallen; }
     get distance() { return this.sense.hipX - this.startX; }
     pose() { return this.body.pose(); }
@@ -53,22 +66,12 @@
       if (this.props.length >= MOST) return false;
       const kinds = SIZES[kind], p = Object.assign({ kind, x, y: 0, angle: 0 }, kinds[kind === 'box' ? this.made++ % kinds.length : 0]);
       if (kind !== 'ramp') { p.y = 1.6; for (const q of this.props) { const at = q.body.getPosition(); if (Math.abs(at.x - x) < 0.5) p.y = Math.max(p.y, at.y + 0.6); } }
-      this._put(p); return true;
-    }
-    _put(spec) {
-      const w = this.body.world, p = Object.assign({}, spec), fixed = p.kind === 'ramp';
-      const b = p.body = w.createBody({ type: fixed ? 'static' : 'dynamic', position: V(p.x, p.y), angle: p.angle, angularDamping: 0.3 });
-      b.prop = p;
-      if (p.kind === 'ball') b.createFixture(new pl.Circle(V(0, 0), p.r), { density: p.kg / (Math.PI * p.r * p.r), friction: 0.6, restitution: 0.55 });
-      if (p.kind === 'box') b.createFixture(new pl.Polygon(corners(p.size / 2 - S).map(c => V(c[0], c[1]))), { density: p.kg / (p.size - 2 * S) ** 2, friction: 0.5 });
-      if (p.kind === 'ramp') { const h = p.length / 2; b.createFixture(new pl.Polygon([V(-h, -S), V(-h, -0.2), V(h - S, -0.2), V(h - S, p.height - S)]), { friction: this.body.floorFriction() }); }
-      if (!fixed) { b.setLinearVelocity(V(p.vx || 0, p.vy || 0)); b.setAngularVelocity(p.spin || 0); }
-      this.props.push(p); this.body.ramps = this.props.filter(q => q.kind === 'ramp');
+      put(this.body, p); return true;
     }
     remove(p) {
       if (this.held && this.held.prop === p) this.release();
       this.shoves = this.shoves.filter(s => s.body !== p.body);
-      this.body.world.destroyBody(p.body); this.props = this.props.filter(q => q !== p); this.body.ramps = this.props.filter(q => q.kind === 'ramp');
+      this.body.world.destroyBody(p.body); this.body.props = this.props.filter(q => q !== p); this.body.ramps = this.props.filter(q => q.kind === 'ramp');
     }
     setWorld(world) { this.body.setWorld(world); for (const p of this.body.ramps) for (let f = p.body.getFixtureList(); f; f = f.getNext()) f.setFriction(this.body.floorFriction()); this.body.refreshGrip(); }
 
@@ -132,5 +135,30 @@
       this.rest = this.fallen && !h && !this.shoves.length ? this.rest + P.STEP : 0;
     }
   }
-  CM.Sandbox = Sandbox; CM.Props = { outline, MOST };
+  /* ---------- Lessons ----------
+     What the crowd practises after you do something to him. level (0 to 1) is how hard: it starts easy and climbs to
+     what you really did. Everyone in a generation meets the same thing at the same moment, so it is a fair race. */
+  class Lesson {
+    constructor(body, spec, seed) {
+      const r = this.rand = CM.randomiser(seed ^ 0x3c6ef372), k = spec.level; this.body = body; this.spec = spec; this.next = 1 + r() * 1.5; this.left = 0;
+      if (spec.kind === 'shove') return;
+      const base = SIZES[spec.kind][0], gap = 4;
+      for (let i = 0, x = 1.6 + r() * 0.8; i < 3; i++, x += gap + r()) {
+        const p = Object.assign({ kind: spec.kind, x, y: 0, angle: 0 }, spec.kind === 'box' ? SIZES.box[i % 2] : base);
+        if (p.kind === 'ramp') { p.x += p.length / 2; p.height *= k; } if (p.kind === 'ball') { p.r *= 0.4 + 0.6 * k; p.y = p.r; }
+        if (p.kind === 'box') { const f = 0.1 + 0.9 * k; p.size *= f; p.kg *= f * f; p.y = p.size / 2; }
+        put(body, p);
+      }
+    }
+    step() {
+      if (this.spec.kind !== 'shove') return;
+      const b = this.body, torso = b.parts.torso, s = this.spec;
+      if (this.left > 0) { this.left--; torso.applyForceToCenter(V(this.force, 0), true); return; }
+      if (b.time < this.next) return;
+      const total = s.left + s.right, way = this.rand() * total < s.right ? s.right : -s.left;
+      this.force = way * s.level * (0.7 + 0.3 * this.rand()) * 10; this.left = 12; this.next = b.time + 2 + this.rand() * 1.5;
+    }
+  }
+
+  CM.Sandbox = Sandbox; CM.Lesson = Lesson; CM.Props = { SIZES, outline, MOST };
 })(globalThis.CM);

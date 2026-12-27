@@ -21,13 +21,15 @@
   }
 
   class Trial {
-    constructor(genes, seed, challenge = CHALLENGES.walk, help = 0, unseen = false, coach, world) {
+    constructor(genes, seed, challenge = CHALLENGES.walk, help = 0, unseen = false, coach, world, lesson = null) {
       this.body = new CM.Physics.Ragdoll({ level: challenge.level, push: challenge.push, help, unseen, world, rand: randomiser(seed) });
+      if (lesson) this.lesson = new CM.Lesson(this.body, lesson, seed);
       this.brain = new CM.Brain(genes);
       this.scorer = challenge.scorer(help, coach);
       this.sense = this.body.sense();
       this.tick = 0;
     }
+    get props() { return this.body.props; }
     get done() { return this.scorer.finished; }
     step() {
       const thinking = this.tick++ % THINK_EVERY === 0;
@@ -40,6 +42,7 @@
         }
         if (this.done && this.scorer.fell) this.body.goLimp();
       }
+      if (this.lesson) this.lesson.step();
       this.body.step();
     }
     run() { while (!this.done) this.step(); return this.scorer.result(); }
