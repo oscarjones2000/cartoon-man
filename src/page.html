@@ -24,21 +24,22 @@
   .plot { position: relative; height: 200px; } #brain { height: 460px; } .plot canvas, #brain { width: 100%; display: block; } .plot canvas { height: 100%; }
   .key { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin: 0 3px 0 6px; }
   #tip { position: absolute; top: -8px; transform: translateX(-50%); width: 176px; text-align: center; background: var(--ink); color: #fff; font-size: 12.5px; padding: 5px 8px; border-radius: 8px; pointer-events: none; }
-  .story .title, .story .news, .story .sliders { display: none; }
-  .news { position: absolute; left: 28px; top: 146px; width: 290px; font-size: 13.5px; pointer-events: none; }
-  .news h2, .sliders h2 { margin: 0; font-size: 17px; } .news p { margin: 2px 0 8px; }
-  .track { height: 8px; border-radius: 4px; background: #d0d3da; overflow: hidden; } #gauge { height: 100%; width: 100%; background: #ee8353; } #held { font-weight: 600; margin: 4px 0 10px; }
+  .story .title, .story .sliders { display: none; }
+  .news { width: 290px; max-width: 100%; margin-top: 14px; font-size: 13.5px; }
+  .news h2, .sliders h2 { margin: 0; font-size: 17px; } .title .news p { margin: 2px 0 8px; color: var(--ink); font-size: inherit; } .title .news #held { margin: 4px 0 10px; }
+  .track { height: 8px; border-radius: 4px; background: #d0d3da; overflow: hidden; } #gauge { height: 100%; width: 100%; background: #ee8353; } #held { font-weight: 600; }
   #finds { list-style: none; margin: 0; padding: 0; } #finds li { padding: 3px 0; } #finds li:first-child { font-weight: 600; } #carry { pointer-events: auto; background: #fff; border: 1px solid #a3a8b3; margin-top: 8px; font-size: 14px; }
   .sliders { position: absolute; right: 18px; top: 18px; width: 262px; background: #fff; border: 1px solid #a3a8b3; border-radius: 18px; padding: 14px 18px; } .sliders p { margin: 0 0 6px; color: var(--soft); font-size: 13px; }
   .sliders label { display: block; font-weight: 600; font-size: 14px; margin-top: 7px; } .sliders input { width: 100%; height: 24px; margin: 0; accent-color: #c98a00; display: block; } [hidden] { display: none !important; }
-  @media (max-width: 620px) { .title { left: 16px; top: 14px; } h1 { font-size: 22px; } .title p { font-size: 14px; } button { padding: 8px 12px; } .data { bottom: 160px; } .sliders { bottom: 160px; top: auto; right: 10px; } .news { left: 16px; top: 118px; width: calc(100% - 32px); font-size: 12.5px; } #finds li:nth-child(n+3) { display: none; } }
+  @media (max-width: 620px) { .title { left: 16px; top: 14px; } h1 { font-size: 22px; } .title p { font-size: 14px; } button { padding: 8px 12px; } .data { bottom: 160px; } .sliders { bottom: 160px; top: auto; right: 10px; } .title { max-width: calc(100% - 32px); } .news { width: 100%; margin-top: 8px; font-size: 12.5px; } #finds li:nth-child(n+3) { display: none; } }
 </style>
 </head>
 <body>
 <main class="lab" id="lab">
   <canvas id="stage" role="img" aria-label="A yellow crash test dummy learning to walk in a test lab"></canvas>
-  <div class="title"><h1>Crash test dummy</h1><p>Test lab. Built to fall over.</p><p id="message" role="status"></p><button id="carry" hidden></button></div>
-  <section class="news" id="news" aria-label="What is happening"><h2 id="gen"></h2><p id="latest"></p><div class="track"><div id="gauge"></div></div><p id="held"></p><ul id="finds" aria-label="Discoveries"></ul></section>
+  <div class="title"><h1>Crash test dummy</h1><p>Test lab. Built to fall over.</p><p id="message" role="status"></p><button id="carry" hidden></button>
+    <section class="news" id="news" aria-label="What is happening"><h2 id="gen"></h2><p id="latest"></p><div class="track"><div id="gauge"></div></div><p id="held"></p><ul id="finds" aria-label="Discoveries"></ul></section>
+  </div>
   <section class="sliders" id="sliders" aria-label="Coach him"><h2>Coach him</h2><p>What earns points. Moving forward without falling always counts.</p>
     <label for="c-speed">Speed</label><input id="c-speed" type="range" min="0" max="100" step="5">
     <label for="c-upright">Staying upright</label><input id="c-upright" type="range" min="0" max="100" step="5">

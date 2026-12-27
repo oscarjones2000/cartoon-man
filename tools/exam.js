@@ -12,7 +12,7 @@ function exam(genes, runs = RUNS) {
   return {
     'Fell over (%)': pc(r => (r.fell ? 1 : 0)), 'Finished all 12 seconds (%)': pc(r => (r.ending === 'finished' ? 1 : 0)), 'Distance (m)': +m(r => r.distance).toFixed(1), 'Steps': +m(r => r.steps).toFixed(1),
     'Knees bend (%)': pc(r => r.style.bendsKnee), 'Heel first (%)': pc(r => r.style.heelFirst), 'Toe push-off (%)': pc(r => r.style.toePush), 'Arms opposite (%)': pc(r => r.style.armsOpposite),
-    'Both feet off the floor (% of time)': pc(r => (1 / r.parts.grounded - 1) / CM.Scoring.RULES.keep.flight), 'Foot skid (cm per second)': +(m(r => r.slid / r.time) * 100).toFixed(1),
+    'Both feet off the floor (% of time)': pc(r => r.flight / r.time), 'Foot skid (cm per second)': +(m(r => r.slid / r.time) * 100).toFixed(1),
     'Upright (%)': pc(r => r.parts.posture), 'Loosest joint gap (mm)': +(Math.max(...all.map(r => r.loose)) * 1000).toFixed(1), 'Score': +m(r => r.score).toFixed(1),
   };
 }

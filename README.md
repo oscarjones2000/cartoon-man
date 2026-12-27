@@ -7,8 +7,13 @@ The sliders under **Coach him** change what earns points, and he adapts while yo
 Last time's learner is kept: press **Carry on** to bring him back. This is still being worked on.
 
 - **To go back to the cartoon man:** open `versions/1-cartoon-man/index.html`. That folder is a complete copy and is left alone.
-- **Trained walkers** are kept in `brains`. `walker-1.json` learned on an earlier, softer
-  floor. The floor has since been made firmer and he falls more often on it, so he is not built into the lab for now.
+- **Trained walkers** are kept in `brains`. `walker-2.json` is the optional "Trained dummy" button. `walker-1.json`
+  learned on an earlier, softer floor and falls more often on today's.
+
+## How reliably he learns
+
+Ten fresh random starts, on the real page in a real browser on a 4-core machine: all ten learned a wobbly walk (at least
+5 metres and 8 steps on average, over 20 new starts with no harness), in 52 to 124 seconds.
 
 ## How he learns
 
@@ -33,6 +38,6 @@ Edit the files in `src`, not `index.html`, then run `node tools/build.js`.
 | `src/story.js`, `src/memory.js` | Plain-English descriptions, and saving |
 | `src/drawing.js`, `src/game.js`, `src/page.html` | Pictures, buttons and page |
 
-`node tools/exam.js brains/walker-1.json` tests a saved walker on 100 new starts with no harness.
+`node tools/exam.js brains/walker-2.json` tests a saved walker on 100 new starts with no harness.
 
 Physics engine: [Planck.js](https://github.com/piqnt/planck.js) 1.4.2, MIT licence (`vendor/planck-LICENSE.txt`).

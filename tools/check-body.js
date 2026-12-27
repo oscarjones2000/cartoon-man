@@ -1,6 +1,6 @@
 // Checks the body: joints stay within human-like limits, parts stay joined, shoes rest on the floor, drawing = physics.
 const CM = require('./load.js'), P = CM.Physics, deg = r => Math.round(r * 180 / Math.PI);
-const brain = JSON.parse(require('fs').readFileSync(process.argv[2] || 'brains/walker-1.json')).genes;
+const brain = JSON.parse(require('fs').readFileSync(process.argv[2] || 'brains/walker-2.json')).genes;
 const seen = {}; let over = 0, sink = 0;
 const watch = (t, name) => { for (const l of P.LINKS) { const a = t.joints[l.name].getJointAngle(), k = seen[l.kind] = seen[l.kind] || { walk: [9, -9], any: [9, -9] }; for (const w of [name, 'any']) { k[w][0] = Math.min(k[w][0], a); k[w][1] = Math.max(k[w][1], a); } over = Math.max(over, l.lo - a, a - l.hi); } };
 for (let s = 0; s < 10; s++) { // walking

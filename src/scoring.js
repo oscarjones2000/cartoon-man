@@ -113,7 +113,7 @@
       const earned = { steps: p.stepMetre * this.earned, distance: p.metre * Math.min(this.distance, this.topSpeed * this.time), upright: p.uprightSecond * this.upright, nextStep: p.nextStep * this.trying };
       const kept = {
         smooth: 1 / (1 + 1.2 * c.energy * this.jerk / Math.max(1, this.ticks) * 10), // jerky commands
-        calm: 1 / (1 + 0.03 * c.energy * this.effort / secs),                 // thrashing about
+        calm: 1 / (1 + (0.02 + 0.1 * c.energy) * c.energy * this.effort / secs),                 // thrashing about
         grounded: 1 / (1 + k.hop * this.flight / secs),             // hopping or leaping
         gripped: 1 / (1 + k.skid * this.slid / secs),                 // feet skating on the floor
         posture: 1 - c.upright * (1 - Math.max(0.1, Math.min(1, this.upright / secs))),      // stooping
