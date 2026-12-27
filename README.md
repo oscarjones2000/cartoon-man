@@ -3,7 +3,7 @@
 **To open:** download `index.html` and double-click it. Nothing to install, and no internet needed.
 
 He starts from nothing every time you open it, and you watch fifty beginners at once try, fall and improve.
-The sliders under **Coach him** change what earns points, and he adapts while you watch.
+The sliders under **Coach** change what earns points, and he adapts while you watch.
 Last time's learner is kept: press **Carry on** to bring him back. This is still being worked on.
 
 - **To go back to the version before the sandbox tools:** open `versions/2-live-learning/index.html`.

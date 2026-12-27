@@ -8,57 +8,79 @@
   :root { --ink: #1c1c1e; --soft: #5d616b; --floor: #b9bdc6; --yellow: #e9c450; }
   * { box-sizing: border-box; }
   html, body { height: 100%; }
-  body { margin: 0; background: var(--floor); color: var(--ink); font: 500 15px/1.4 Inter, "Helvetica Neue", "Segoe UI", system-ui, Arial, sans-serif; }
-  .lab { position: fixed; inset: 0; } .lab > canvas { width: 100%; height: 100%; display: block; }
-  .title { position: absolute; left: 28px; top: 22px; max-width: min(620px, 78%); pointer-events: none; }
-  h1 { margin: 0; font-size: 27px; line-height: 1.2; font-weight: 700; } .title p { margin: 2px 0 0; color: var(--soft); font-size: 16px; }
-  #message { color: var(--ink); font-size: 14px; margin-top: 8px; } #message.bad { font-weight: 700; }
-  .bars { position: absolute; left: 10px; right: 10px; bottom: max(12px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; }
-  .bar { pointer-events: auto; display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; width: max-content; max-width: 100%; background: #fff; border: 1px solid #a3a8b3; border-radius: 30px; padding: 5px; }
-  button { font: inherit; font-weight: 600; color: var(--ink); background: none; border: 0; border-radius: 24px; min-height: 40px; padding: 8px 15px; cursor: pointer; white-space: nowrap; }
+  body { margin: 0; display: flex; flex-direction: column; background: var(--floor); color: var(--ink); font: 500 15px/1.4 Inter, "Helvetica Neue", "Segoe UI", system-ui, Arial, sans-serif; }
+  .lab { position: relative; flex: 1; min-height: 0; } #stage { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; } #stage.holding { cursor: grabbing; }
+  /* Everything that floats over the lab stops above the floor: 82px clears the strip the floor and its ruler take up. */
+  .over { position: absolute; inset: 0 0 82px; padding: 16px 18px 0 24px; display: flex; flex-direction: column; gap: 10px; pointer-events: none; }
+  .top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 8px 20px; }
+  h1 { margin: 0; font-size: 25px; line-height: 1.2; font-weight: 700; } .title p { margin: 1px 0 0; color: var(--soft); font-size: 15px; }
+  .bar { pointer-events: auto; display: flex; flex-wrap: wrap; gap: 2px; background: #fff; border: 1px solid #a3a8b3; border-radius: 22px; padding: 3px; max-width: 100%; font-size: 13.5px; }
+  button { font: inherit; font-weight: 600; color: var(--ink); background: none; border: 0; border-radius: 20px; min-height: 34px; padding: 5px 12px; cursor: pointer; white-space: nowrap; }
   button:hover:not(:disabled) { background: #eef0f3; } button[aria-pressed="true"], button[aria-pressed="true"]:hover, button[aria-expanded="true"], button[aria-expanded="true"]:hover { background: var(--yellow); }
-  button:disabled { color: #757a85; cursor: not-allowed; } button:focus-visible { outline: 3px solid #2b6fd6; outline-offset: 1px; }
-  .small { font-size: 13.5px; padding: 3px; } .small button { min-height: 34px; padding: 5px 12px; } .story .tools { display: none; }
-  #stage { touch-action: none; cursor: grab; } #stage.holding { cursor: grabbing; } #stage:focus-visible { outline: 3px solid #2b6fd6; outline-offset: -3px; }
-  .data { position: absolute; right: 18px; top: 18px; bottom: 132px; width: min(430px, calc(100% - 36px)); overflow: auto; background: #fff; border: 1px solid #a3a8b3; border-radius: 18px; padding: 16px 18px; }
-  .data h2 { font-size: 15px; margin: 18px 0 4px; } .data h2:first-of-type { margin-top: 12px; } .data p { margin: 0; color: var(--soft); font-size: 14px; }
-  .data p#status { color: var(--ink); font-size: 16px; font-weight: 600; }
-  .row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; } .row button { border: 1px solid #a3a8b3; padding: 6px 13px; }
+  button:disabled { color: #757a85; cursor: not-allowed; } button:focus-visible, #stage:focus-visible { outline: 3px solid #2b6fd6; outline-offset: -2px; }
+  #message { align-self: flex-start; margin: 0; background: var(--ink); color: #fff; border-radius: 12px; padding: 7px 13px; font-size: 14px; max-width: 520px; } #message.bad { background: #8f2410; }
+  #carry { align-self: flex-start; pointer-events: auto; background: #fff; border: 1px solid #a3a8b3; font-size: 14px; }
+  .panels { flex: 1; min-height: 0; display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+  .panel { pointer-events: auto; max-height: 100%; overflow: auto; width: 300px; background: #fff; border: 1px solid #a3a8b3; border-radius: 16px; padding: 13px 16px; font-size: 14px; } .panel + .panel { margin-left: auto; } #data { width: min(430px, 100%); }
+  .panel h2 { font-size: 16px; margin: 16px 0 3px; } .panel h2:first-child { margin-top: 0; } .panel p { margin: 0 0 6px; color: var(--soft); font-size: 13px; } .panel p.strong { color: var(--ink); font-weight: 600; font-size: 14px; }
+  .panel label { display: block; font-weight: 600; margin-top: 9px; } .panel label span { font-weight: 500; color: var(--soft); float: right; } .panel input[type="range"] { width: 100%; height: 24px; margin: 0; accent-color: #c98a00; display: block; }
+  .track, .meter { position: relative; height: 8px; border-radius: 4px; background: #d9dce2; } .track div, .meter div { height: 100%; border-radius: 4px; background: #2b6fd6; width: 0; } #gauge { background: #ee8353; }
+  .meter i { position: absolute; top: -3px; width: 3px; height: 14px; margin-left: -1px; background: var(--ink); } .panel p.now { font-size: 12.5px; margin: 3px 0 0; }
+  .lesson { margin: 8px 0; } .lesson b, .lesson span { display: block; } .lesson span { color: var(--soft); font-size: 12.5px; margin-bottom: 3px; } .lesson button { float: right; min-height: 28px; padding: 2px 10px; font-size: 12.5px; border: 1px solid #a3a8b3; }
+  #finds { list-style: none; margin: 0; padding: 0; font-size: 13.5px; } #finds li { padding: 3px 0; }
+  .row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; } .row button { border: 1px solid #a3a8b3; }
   .plot { position: relative; height: 200px; } #brain { height: 460px; } .plot canvas, #brain { width: 100%; display: block; } .plot canvas { height: 100%; }
   .key { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin: 0 3px 0 6px; }
   #tip { position: absolute; top: -8px; transform: translateX(-50%); width: 176px; text-align: center; background: var(--ink); color: #fff; font-size: 12.5px; padding: 5px 8px; border-radius: 8px; pointer-events: none; }
-  .story .title, .story .sliders { display: none; }
-  .news { width: 290px; max-width: 100%; margin-top: 14px; font-size: 13.5px; }
-  .news h2, .sliders h2 { margin: 0; font-size: 17px; } .title .news p { margin: 2px 0 8px; color: var(--ink); font-size: inherit; } .title .news #held { margin: 4px 0 10px; }
-  .track { height: 8px; border-radius: 4px; background: #d0d3da; overflow: hidden; } #gauge { height: 100%; width: 100%; background: #ee8353; } #held { font-weight: 600; }
-  #lessons { background: #fff; border: 1px solid #a3a8b3; border-radius: 14px; padding: 9px 12px; margin-bottom: 8px; } #lessons h2 { font-size: 14.5px; } .lesson { margin-top: 6px; } .lesson b, .lesson span { display: block; } .lesson span { color: var(--soft); font-size: 12.5px; margin-bottom: 3px; } .lesson .track div { height: 100%; background: #2b6fd6; } .lesson button { float: right; pointer-events: auto; min-height: 28px; padding: 2px 10px; font-size: 12.5px; border: 1px solid #a3a8b3; }
-  #finds { list-style: none; margin: 0; padding: 0; } #finds li { padding: 3px 0; } #finds li:first-child { font-weight: 600; } #carry { pointer-events: auto; background: #fff; border: 1px solid #a3a8b3; margin-top: 8px; font-size: 14px; }
-  .sliders { position: absolute; right: 18px; top: 18px; width: 262px; max-height: calc(100% - 150px); overflow: auto; background: #fff; border: 1px solid #a3a8b3; border-radius: 18px; padding: 14px 18px; } .sliders h2:not(:first-child) { margin-top: 14px; } .sliders label span { font-weight: 500; color: var(--soft); float: right; } .sliders p { margin: 0 0 6px; color: var(--soft); font-size: 13px; }
-  .sliders label { display: block; font-weight: 600; font-size: 14px; margin-top: 7px; } .sliders input { width: 100%; height: 24px; margin: 0; accent-color: #c98a00; display: block; } [hidden] { display: none !important; }
-  @media (max-width: 620px) { .title { left: 16px; top: 14px; } h1 { font-size: 22px; } .title p { font-size: 14px; } button { padding: 8px 12px; } .data { bottom: 206px; } .tools button { padding: 6px 10px; min-height: 38px; } .small button { padding: 5px 9px; } .sliders { bottom: 206px; top: auto; right: 10px; max-height: 46%; } .title { max-width: calc(100% - 32px); } .news { width: 100%; margin-top: 8px; font-size: 12.5px; } #finds li:nth-child(n+3) { display: none; } }
+  /* The tools have a strip of their own below the lab, so they never cover the floor. */
+  .tools { display: flex; justify-content: center; gap: 4px; padding: 7px 6px max(7px, env(safe-area-inset-bottom)); background: #fff; border-top: 1px solid #a3a8b3; } .tools button { min-height: 42px; padding: 8px 16px; }
+  .story .over, .story ~ .tools > :not(#unlife) { display: none; } [hidden] { display: none !important; }
+  @media (max-width: 620px) { .over { padding: 10px 10px 0; gap: 6px; } h1 { font-size: 20px; } .title p { font-size: 13px; } .bar { font-size: 12.5px; } .bar button { padding: 4px 9px; min-height: 32px; } .tools { gap: 0; font-size: 14px; justify-content: space-around; } .tools button { padding: 8px 9px; } .panel { width: 100%; } }
 </style>
 </head>
 <body>
 <main class="lab" id="lab">
   <canvas id="stage" tabindex="0" role="application" aria-label="A yellow crash test dummy in a test lab. Left and right arrow keys push him"></canvas>
-  <div class="title"><h1>Crash test dummy</h1><p>Test lab. Built to fall over.</p><p id="message" role="status"></p><button id="carry" hidden></button>
-    <section class="news" id="news" aria-label="What is happening"><h2 id="gen"></h2><p id="latest"></p><div class="track"><div id="gauge"></div></div><p id="held"></p><div id="lessons" aria-label="Learning to handle" hidden><h2>Learning to handle</h2></div><ul id="finds" aria-label="Discoveries"></ul></section>
-  </div>
-  <section class="sliders" id="sliders" aria-label="Sliders"><h2>Coach him</h2><p>What earns points. Moving forward without falling always counts.</p>
-    <label for="c-speed">Speed</label><input id="c-speed" type="range" min="0" max="100" step="5">
-    <label for="c-upright">Staying upright</label><input id="c-upright" type="range" min="0" max="100" step="5">
-    <label for="c-knees">Bending his knees</label><input id="c-knees" type="range" min="0" max="100" step="5">
-    <label for="c-arms">Swinging his arms</label><input id="c-arms" type="range" min="0" max="100" step="5">
-    <label for="c-heels">Landing on his heels</label><input id="c-heels" type="range" min="0" max="100" step="5">
-    <label for="c-energy">Saving energy</label><input id="c-energy" type="range" min="0" max="100" step="5">
-    <h2>The lab</h2><p>He has to adapt to gravity and grip too.</p>
+  <div class="over">
+    <div class="top">
+      <div class="title"><h1>Crash test dummy</h1><p>Test lab. Built to fall over.</p></div>
+      <nav class="bar" aria-label="Lab controls">
+        <button id="pause" aria-pressed="false">Pause</button>
+        <button id="fast" aria-pressed="true">Learn faster</button>
+        <button id="crowd" aria-pressed="true">Crowd</button>
+        <button id="watch" aria-pressed="false" disabled>Best only</button>
+        <button id="trained" hidden>Trained dummy</button>
+        <button id="p-progress" aria-expanded="false" aria-controls="progress">Progress</button>
+        <button id="p-sliders" aria-expanded="false" aria-controls="sliders">Coach</button>
+        <button id="p-world" aria-expanded="false" aria-controls="world">Lab</button>
+        <button id="p-data" aria-expanded="false" aria-controls="data">Data</button>
+      </nav>
+    </div>
+    <button id="carry" hidden></button>
+    <p id="message" role="status" hidden></p>
+    <div class="panels">
+    <section class="panel" id="progress" aria-label="Progress" hidden>
+      <h2 id="gen"></h2><p id="latest"></p><p id="caption"></p>
+      <div class="track"><div id="gauge"></div></div><p id="held" class="strong"></p>
+      <div id="lessons" hidden><h2>Learning to handle</h2></div>
+      <h2>Discoveries</h2><ul id="finds"></ul>
+    </section>
+    <section class="panel" id="sliders" aria-label="Coach him" hidden><h2>Coach him</h2><p>What earns points. Moving forward without falling always counts. Blue is how much he does it now; the black mark is where he was when you moved the slider.</p>
+      <label for="c-speed">Speed</label><input id="c-speed" type="range" min="0" max="100" step="5"><div class="meter"><div id="m-speed"></div><i id="w-speed" hidden></i></div><p class="now" id="n-speed"></p>
+      <label for="c-upright">Staying upright</label><input id="c-upright" type="range" min="0" max="100" step="5"><div class="meter"><div id="m-upright"></div><i id="w-upright" hidden></i></div><p class="now" id="n-upright"></p>
+      <label for="c-knees">Bending his knees</label><input id="c-knees" type="range" min="0" max="100" step="5"><div class="meter"><div id="m-knees"></div><i id="w-knees" hidden></i></div><p class="now" id="n-knees"></p>
+      <label for="c-arms">Swinging his arms</label><input id="c-arms" type="range" min="0" max="100" step="5"><div class="meter"><div id="m-arms"></div><i id="w-arms" hidden></i></div><p class="now" id="n-arms"></p>
+      <label for="c-heels">Landing on his heels</label><input id="c-heels" type="range" min="0" max="100" step="5"><div class="meter"><div id="m-heels"></div><i id="w-heels" hidden></i></div><p class="now" id="n-heels"></p>
+      <label for="c-energy">Saving energy</label><input id="c-energy" type="range" min="0" max="100" step="5"><div class="meter"><div id="m-energy"></div><i id="w-energy" hidden></i></div><p class="now" id="n-energy"></p>
+    </section>
+    <section class="panel" id="world" aria-label="The lab" hidden><h2>The lab</h2><p>He has to adapt to gravity and grip too.</p>
     <label for="l-gravity">Gravity <span id="v-gravity"></span></label><input id="l-gravity" type="range" min="10" max="200" step="5">
     <label for="l-grip">Floor grip <span id="v-grip"></span></label><input id="l-grip" type="range" min="5" max="150" step="5">
     <label for="l-slow">Slow motion <span id="v-slow"></span></label><input id="l-slow" type="range" min="0" max="90" step="5">
     <div class="row"><button id="normal">Back to normal</button></div>
-  </section>
-  <section class="data" id="data" aria-label="Lab data" hidden>
-    <p id="status"></p>
+    </section>
+    <section class="panel" id="data" aria-label="Data" hidden>
+    <p id="status" class="strong"></p>
     <div class="row"><button id="save" disabled>Save to file</button><button id="load">Load from file</button><button id="reset">Start from 0</button></div>
     <input id="file" type="file" accept=".json,application/json" hidden>
     <h2>Metres walked, by generation</h2>
@@ -67,29 +89,20 @@
     <div class="row"><button id="life" aria-pressed="false" disabled>Play life story</button></div>
     <h2>His brain, live</h2><p>feels → thinks → moves <span class="key" style="background:#c98a00"></span>plus<span class="key" style="background:#2b6fd6"></span>minus</p>
     <canvas id="brain" role="img" aria-label="Live diagram of his neural network"></canvas>
-  </section>
-  <div class="bars" id="bars">
-  <nav class="bar tools" aria-label="Tools">
-    <button id="t-grab" aria-pressed="true">Grab</button>
-    <button id="t-push" aria-pressed="false">Push</button>
-    <button id="t-box">Box</button>
-    <button id="t-ball">Ball</button>
-    <button id="t-ramp">Ramp</button>
-    <button id="t-remove" aria-pressed="false">Remove</button>
-    <button id="clear" hidden>Clear all</button>
-  </nav>
-  <nav class="bar small" aria-label="Lab controls">
-    <button id="pause" aria-pressed="false">Pause</button>
-    <button id="fast" aria-pressed="true">Learn faster</button>
-    <button id="coach" aria-pressed="true">Sliders</button>
-    <button id="crowd" aria-pressed="true">Crowd</button>
-    <button id="watch" aria-pressed="false" disabled>Best only</button>
-    <button id="trained" hidden>Trained dummy</button>
-    <button id="unlife" hidden>Close life story</button>
-    <button id="toggle" aria-expanded="false" aria-controls="data">Lab data</button>
-  </nav>
+    </section>
+    </div>
   </div>
 </main>
+<nav class="tools" aria-label="Tools">
+  <button id="t-grab" aria-pressed="true">Grab</button>
+  <button id="t-push" aria-pressed="false">Push</button>
+  <button id="t-box">Box</button>
+  <button id="t-ball">Ball</button>
+  <button id="t-ramp">Ramp</button>
+  <button id="t-remove" aria-pressed="false">Remove</button>
+  <button id="clear" disabled>Clear</button>
+  <button id="unlife" hidden>Close life story</button>
+</nav>
 <!--SCRIPTS-->
 </body>
 </html>

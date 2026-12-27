@@ -78,7 +78,7 @@
     if (!training.best) return;
     savedAt = performance.now();
     const ok = CM.Memory.store(training);
-    if (!ok && !saveFailed) say('This browser will not let me autosave. Use "Save to file" in Lab data before you close the page.', true);
+    if (!ok && !saveFailed) say('This browser will not let me autosave. Use "Save to file" in Data before you close the page.', true);
     saveFailed = !ok;
   }
 
@@ -114,9 +114,9 @@
   function draw(dt) {
     const star = view === 'crowd' ? lead : view === 'story' ? race[race.length - 1].trial : solo;
     if (view === 'story') stage.drawLanes({ runners: race.map(r => ({ trial: r.trial, title: r.title, note: laneNote(r.trial) })), dt, level: challenge.level });
-    else stage.draw({ trials: crowd.trials, star, ghosts: view === 'crowd', dt, level: challenge.level, floorPx: $('bars').offsetHeight + 40, blend: paused ? 1 : Math.min(1, owed / STEP), arrow: hand && hand.arrow, hold: !!hand });
-    $('clear').hidden = !(solo ? solo.props.length : kept && kept.props.length);
-    if (performance.now() > noteUntil) { const c = caption(); if ($('message').textContent !== c) $('message').textContent = c; $('message').className = ''; }
+    else stage.draw({ trials: crowd.trials, star, ghosts: view === 'crowd', dt, level: challenge.level, floorPx: 70, blend: paused ? 1 : Math.min(1, owed / STEP), arrow: hand && hand.arrow, hold: !!hand });
+    $('clear').disabled = !(solo ? solo.props.length : kept && kept.props.length);
+    if (performance.now() > noteUntil) $('message').hidden = true;
     const { best, story, history, generation } = training;
     $('watch').disabled = $('save').disabled = !best; $('life').disabled = !story.length;
     if (resetArmed && performance.now() > resetArmed) { resetArmed = 0; $('reset').textContent = 'Start from 0'; }
@@ -133,7 +133,9 @@
   const put = (id, text) => { if ($(id).textContent !== text) $(id).textContent = text; };
   function news() {
     const { history, generation, help, finds } = training, last = history[history.length - 1];
-    put('gen', `Generation ${generation}`);
+    put('p-progress', `Progress: gen ${generation}`); meters();
+    if ($('progress').hidden) return;
+    put('gen', `Generation ${generation}`); put('caption', caption());
     put('latest', last ? `Best of the last 50: No. ${last.who || '?'} went ${last.best.toFixed(1)} m` + (last.ending ? `, then ${CM.Story.ENDINGS[last.ending][1]}` : '') + `. Furthest ever: ${training.record.toFixed(1)} m.` : 'Fifty random brains are having their first go.');
     $('gauge').style.width = help * 100 + '%'; put('held', help > 0 ? `Harness ${percent(help)}` : 'Harness gone. All his own work');
     lessons();
@@ -170,7 +172,23 @@
     training.setCoach({ [k]: $('c-' + k).value / 100 });
     training.finds.push({ generation: training.generation, text: `You set "${$('c-' + k).labels[0].textContent.toLowerCase()}" to ${$('c-' + k).value}%` });
   };
-  $('coach').onclick = () => { const open = $('sliders').hidden; $('sliders').hidden = !open; press('coach', open); if (open) showData(false); };
+  const shareOf = v => Math.round(v * 100);
+  function meters() {
+    if ($('sliders').hidden) return;
+    for (const k of SLIDERS) {
+      const now = training.habits[k], was = training.was[k]; if (now === undefined) { $('m-' + k).style.width = 0; put('n-' + k, 'No reading yet'); $('w-' + k).hidden = true; continue; }
+      $('m-' + k).style.width = shareOf(now) + '%'; $('w-' + k).hidden = was === undefined; if (was !== undefined) $('w-' + k).style.left = shareOf(was) + '%';
+      put('n-' + k, `Now ${shareOf(now)}%` + (was === undefined ? '' : `, was ${shareOf(was)}%`));
+    }
+  }
+
+  /* ---------- Panels: all closed to begin with. Progress sits on the left, one other at a time on the right ---------- */
+  const PANELS = ['progress', 'sliders', 'world', 'data'];
+  function openPanel(name, open) {
+    const alone = matchMedia('(max-width: 760px)').matches;
+    for (const p of PANELS) { if (p === name) $(p).hidden = !open; else if (open && (alone || (p !== 'progress' && name !== 'progress'))) $(p).hidden = true; $('p-' + p).setAttribute('aria-expanded', String(!$(p).hidden)); }
+  }
+  for (const p of PANELS) $('p-' + p).onclick = () => openPanel(p, $(p).hidden);
 
   /* ---------- Your hands: grab, push, add and remove ---------- */
   /* The tools need one dummy, not fifty. From the crowd, they pick out your own best walker so far. */
@@ -236,7 +254,7 @@
 
   /* ---------- Buttons ---------- */
   const press = (id, on) => $(id).setAttribute('aria-pressed', String(on));
-  function say(text, bad) { $('message').textContent = text; $('message').className = bad ? 'bad' : ''; noteUntil = performance.now() + (bad ? 12000 : 6000); }
+  function say(text, bad) { $('message').hidden = false; $('message').textContent = text; $('message').className = bad ? 'bad' : ''; noteUntil = performance.now() + (bad ? 12000 : 6000); }
   function setView(next) {
     dropHand(); if (solo) kept = solo.carry(); solo = null; // objects wait where you left them
     view = next; owed = 0; noteUntil = 0;
@@ -246,12 +264,10 @@
     if (view === 'story') startRace();
   }
   const toggle = name => () => setView(view === name ? 'crowd' : name);
-  $('crowd').onclick = () => setView('crowd'); $('watch').onclick = toggle('best'); $('trained').onclick = toggle('trained'); $('life').onclick = () => { showData(false); setView('story'); }; $('unlife').onclick = () => setView('crowd');
+  $('crowd').onclick = () => setView('crowd'); $('watch').onclick = toggle('best'); $('trained').onclick = toggle('trained'); $('life').onclick = () => { setView('story'); }; $('unlife').onclick = () => setView('crowd');
   $('trained').hidden = !builtIn;
   $('pause').onclick = () => { paused = !paused; $('pause').textContent = paused ? 'Play' : 'Pause'; press('pause', paused); if (fast && !paused) practise(); };
   $('fast').onclick = () => { fast = !fast; press('fast', fast); if (fast) { say('Practising out of sight as fast as your computer can. The screen shows one generation in every few.'); if (!paused) practise(); } };
-  function showData(open) { $('data').hidden = !open; if (open) { $('sliders').hidden = true; press('coach', false); } $('toggle').setAttribute('aria-expanded', String(open)); }
-  $('toggle').onclick = () => showData($('data').hidden);
   $('reset').onclick = () => {
     if (!resetArmed) { resetArmed = performance.now() + 4000; $('reset').textContent = 'Forget it all?'; return say('Press again to wipe everything he has learned. Save to a file first if you want to keep it.'); }
     resetArmed = 0; $('reset').textContent = 'Start from 0'; CM.Memory.forget(); $('carry').hidden = true; begin(); say('Wiped. He is a complete beginner again.');
@@ -272,7 +288,6 @@
   $('graph').onpointerleave = () => { hoverX = null; };
 
   const earlier = CM.Memory.setAside(); // every visit starts from zero; last time's learner is one click away
-  if (matchMedia('(max-width: 900px)').matches) { $('sliders').hidden = true; press('coach', false); }
   begin();
   if (earlier) {
     $('carry').hidden = false; $('carry').textContent = `Carry on from generation ${earlier.reached}`;
