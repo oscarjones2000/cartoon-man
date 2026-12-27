@@ -21,7 +21,7 @@
   }
   function gather() { // put the current generation on screen
     const jobs = training.jobs();
-    crowd = { generation: training.generation, training, trials: jobs.map(j => new CM.Trial(j.genes, j.seed, challenge, j.help, false, j.coach, j.world, j.lesson)) };
+    crowd = { generation: training.generation, training, trials: jobs.map(j => new CM.Trial(j.genes, j.seed, challenge, j.help, false, j.coach, j.world, j.lesson, j.keep)) };
     lead = crowd.trials[0];
   }
   function progressed() { if (performance.now() - savedAt > 2000) autosave(); }
@@ -51,7 +51,9 @@
     try {
       crew = crew || new CM.Crew();
       while (fast && !paused) {
-        const t = training, results = await crew.run(t.jobs(), 'walk');
+        const t = training, first = await crew.run(t.jobs(), 'walk');
+        if (t !== training) continue;
+        const more = t.others(), results = t.combine(first, more, await crew.run(more, 'walk'));
         if (t !== training) continue;
         const runs = await crew.run(t.checks(results), 'walk');
         if (t !== training) continue;

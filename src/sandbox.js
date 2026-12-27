@@ -143,7 +143,8 @@
       const r = this.rand = CM.randomiser(seed ^ 0x3c6ef372), k = spec.level; this.body = body; this.spec = spec; this.next = 1 + r() * 1.5; this.left = 0;
       if (spec.kind === 'shove') return;
       const base = SIZES[spec.kind][0], gap = 4;
-      for (let i = 0, x = 1.6 + r() * 0.8; i < 3; i++, x += gap + r()) {
+      // Always in the same places, every time: only the size grows as he gets better.
+      for (let i = 0, x = 2; i < 3; i++, x += gap) {
         const p = Object.assign({ kind: spec.kind, x, y: 0, angle: 0 }, spec.kind === 'box' ? SIZES.box[i % 2] : base);
         if (p.kind === 'ramp') { p.x += p.length / 2; p.height *= k; } if (p.kind === 'ball') { p.r *= 0.4 + 0.6 * k; p.y = p.r; }
         if (p.kind === 'box') { const f = 0.1 + 0.9 * k; p.size *= f; p.kg *= f * f; p.y = p.size / 2; }

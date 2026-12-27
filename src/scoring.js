@@ -128,6 +128,8 @@
       const bySide = {}; for (const n in this.bySide) bySide[n] = this.bySide[n].map((v, i) => (this.sideSteps[i] ? v / this.sideSteps[i] : 0));
       // What the meters on the page show, each 0 to 1.
       const habits = { speed: Math.min(1, this.distance / secs / 3), upright: Math.min(1, this.upright / secs), knees: style.bendsKnee, arms: style.armsOpposite, heels: style.heelFirst, energy: 1 / (1 + this.effort / secs / 30) };
+      // Letting go of a habit he had already learned costs up to half his score.
+      for (const k in this.keep) score *= 1 - 0.5 * Math.min(1, Math.max(0, 0.95 * this.keep[k] - habits[k]) / (0.4 * this.keep[k]));
       return { habits, score, bySide, parts: Object.assign({}, earned, kept), style, distance: this.distance, walked: this.stepped, steps: this.steps, time: this.time, fell: this.fell, slid: this.slid, flight: this.flight, posture: this.upright / secs, effort: this.effort / secs, reason: this.reason, ending: this.ending };
     }
   }

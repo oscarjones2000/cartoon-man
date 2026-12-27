@@ -21,11 +21,11 @@
   }
 
   class Trial {
-    constructor(genes, seed, challenge = CHALLENGES.walk, help = 0, unseen = false, coach, world, lesson = null) {
+    constructor(genes, seed, challenge = CHALLENGES.walk, help = 0, unseen = false, coach, world, lesson = null, keep = {}) {
       this.body = new CM.Physics.Ragdoll({ level: challenge.level, push: challenge.push, help, unseen, world, rand: randomiser(seed) });
       if (lesson) this.lesson = new CM.Lesson(this.body, lesson, seed);
       this.brain = new CM.Brain(genes);
-      this.scorer = challenge.scorer(help, coach);
+      this.scorer = challenge.scorer(help, coach); this.scorer.keep = keep; // habits he has learned and should not lose
       this.sense = this.body.sense();
       this.tick = 0;
     }
