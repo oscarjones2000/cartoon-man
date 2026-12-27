@@ -4,8 +4,9 @@
 (function (CM) {
   'use strict';
   const RECHECKS = 5; // fresh, unaided runs a would-be champion is judged on, so one lucky run cannot make him "the best"
+  const MOST_ITEMS = 6;
   const PATIENCE = 100; // a family still taking no more than a step or two on the full harness after this many generations gives way to a new one
-  const run = (job, challenge) => new CM.Trial(job.genes, job.seed, challenge, job.help, !job.lesson || job.lesson.kind === 'shove', job.coach, job.world, job.lesson, job.keep).run();
+  const run = (job, challenge) => new CM.Trial(job.genes, job.seed, challenge, job.help, !job.lesson || !job.lesson.items.length, job.coach, job.world, job.lesson, job.keep).run();
 
   class Training {
     constructor(seed, challenge = CM.CHALLENGES.walk, settings) {
@@ -18,8 +19,9 @@
       this.finds = []; this.seenFinds = {}; // discoveries, in the order he made them
       this.coach = Object.assign({}, CM.Scoring.COACH); this.rejudge = false;
       this.world = Object.assign({}, CM.Physics.WORLD); // the lab's gravity and grip: everyone practises in the same lab
-      this.alsoDid = []; this.peak = {}; this.keep = {}; this.habits = {}; this.was = {}; // how much he does each thing on the sliders
-      this.lessons = []; // what he is learning to handle: shoves, ramps, boxes, balls
+      this.peak = {}; this.keep = {}; this.habits = {}; this.was = {}; // how much he does each thing on the sliders
+      // THE COURSE: everything you have put in the lab, plus your shoves. All fifty face all of it, together, every time.
+      this.items = []; this.shove = null; this.coped = undefined; this.hopeless = 0; this.rev = 0; // rev counts changes to the course
       this.familyBegan = 1;
       this.seed = this.newSeed();
     }
@@ -27,7 +29,10 @@
     newSeed() { return Math.floor(this.seeds() * 1e9); }
 
     /* Everyone in a generation gets the same starting wobble, so it is a fair race. */
-    jobs() { const lesson = this.lesson = this.lessonFor(this.generation); return this.evo.population.map(genes => ({ genes, seed: this.seed, help: this.help, coach: this.coach, keep: this.keep, world: this.world, lesson })); }
+    jobs(peek) { // peek: only for showing on screen, not for learning from
+      const lesson = this.course(); if (!peek) { this.lesson = lesson; this.jobRev = this.rev; }
+      return this.evo.population.map(genes => ({ genes, seed: this.seed, help: this.help, coach: this.coach, keep: this.keep, world: this.world, lesson }));
+    }
 
     /* The generation's top man has to repeat it, always WITHOUT the harness, before he can be called the best. */
     checks(results) {
@@ -38,19 +43,7 @@
       if (this.best && !this.help && !this.judging && results[top].score <= this.best.score) return [];
       return [...this.recheck(this.evo.population[top]), ...old];
     }
-    /* Remembering, part 1: with several lessons on the go, every brain also has a turn at each of the others, and is
-       judged on the average. A brain that forgets an old lesson loses points straight away. */
-    others() {
-      const n = this.lessons.length, out = []; if (this.help || n < 2) return out;
-      for (let i = 1; i < n; i++) { const lesson = this.lessonFor(this.generation + i); for (const genes of this.evo.population) out.push({ genes, seed: this.seed, help: 0, coach: this.coach, keep: this.keep, world: this.world, lesson }); }
-      return out;
-    }
-    combine(results, jobs, extra) {
-      const size = results.length, sets = extra.length / size; this.alsoDid = [];
-      for (let i = 0; i < sets; i++) this.alsoDid.push({ lesson: jobs[i * size].lesson, results: extra.slice(i * size, (i + 1) * size) });
-      return sets ? results.map((r, k) => Object.assign({}, r, { score: (r.score + this.alsoDid.reduce((a, s) => a + s.results[k].score, 0)) / (sets + 1) })) : results;
-    }
-    /* Remembering, part 2: for every slider turned up past its start setting, his best so far is kept as a mark to hold. */
+    /* Remembering: for every slider turned up past its start setting, his best so far is kept as a mark to hold. */
     remember() {
       this.keep = {};
       for (const k in this.coach) {
@@ -58,7 +51,7 @@
         if (this.peak[k]) this.keep[k] = this.peak[k];
       }
     }
-    recheck(genes) { return Array.from({ length: RECHECKS }, (_, i) => ({ genes, seed: this.newSeed(), help: 0, coach: this.coach, keep: this.keep, world: this.world, lesson: this.lessonFor(i) })); }
+    recheck(genes) { return Array.from({ length: RECHECKS }, () => ({ genes, seed: this.newSeed(), help: 0, coach: this.coach, keep: this.keep, world: this.world, lesson: this.course() })); }
 
     /* Change what gets rewarded. The family is kept, but shaken up a little so that it can move. */
     setCoach(coach) {
@@ -68,33 +61,39 @@
 
     setWorld(world) { this.world = Object.assign({}, this.world, world); this.rejudge = true; this.stirNext = 0.05; }
 
-    /* Something new was done to him, so everybody practises it. Beginners first learn to walk without the harness.
-       With several lessons on the go, the generations take turns, so that learning one does not wipe out another. */
-    teach(kind, more = {}) {
-      let l = this.lessons.find(q => q.kind === kind);
-      if (!l) this.lessons.push(l = Object.assign({ kind, level: 0.1 }, kind === 'shove' ? { left: 0, right: 0 } : {}));
-      const size = q => (q.left || 0) + (q.right || 0), was = size(l);
-      for (const k in more) l[k] = Math.max(l[k], more[k]);
-      if (size(l) > was * 1.05 + 1) { if (was) l.level = Math.max(0.2, l.level * was / size(l)); l.mastered = false; this.rejudge = true; }
-      if (!was) this.rejudge = true;
+    /* Things start small and grow to full size as the crowd copes. Beginners first learn to walk without the harness. */
+    course() { return this.help > 0 || (!this.items.length && !this.shove) ? null : { items: this.items.map(i => Object.assign({}, i)), shove: this.shove && Object.assign({}, this.shove) }; }
+    _changed() { this.rev++; this.rejudge = true; this.hopeless = 0; this.coped = undefined; }
+    addItem(kind) {
+      if (this.items.length >= MOST_ITEMS) return null;
+      let x = kind === 'ramp' ? 2.8 : 2; while (this.items.some(i => Math.abs(i.x - x) < (kind === 'ramp' || i.kind === 'ramp' ? 1.9 : 1.4))) x += 0.2; // the first clear spot
+      const item = { id: this.items.reduce((a, i) => Math.max(a, i.id), 0) + 1, kind, v: this.items.filter(i => i.kind === kind).length % 2, x: Math.round(x * 10) / 10, level: 0.1 };
+      this.items.push(item); this._changed(); return item;
     }
-    drop(kind) { this.lessons = this.lessons.filter(l => l.kind !== kind); this.rejudge = true; }
-    lessonFor(turn) { const n = this.lessons.length; return n && !this.help ? Object.assign({}, this.lessons[turn % n]) : null; }
+    moveItem(id, x) { const i = this.items.find(q => q.id === id); if (i && Math.abs(i.x - x) > 0.02) { i.x = Math.max(1.2, Math.min(15, x)); this._changed(); } }
+    removeItem(id) { const n = this.items.length; this.items = this.items.filter(i => i.id !== id); if (this.items.length !== n) this._changed(); }
+    shoved(size) { // size in newton-seconds, plus or minus for right or left
+      const s = this.shove || { left: 0, right: 0, level: 0.1 }, side = size > 0 ? 'right' : 'left', was = s.left + s.right, n = Math.min(200, Math.abs(size));
+      if (n < 10 || n <= s[side]) return;
+      s[side] = n; if (was) s.level = Math.max(0.1, s.level * was / (s.left + s.right)); s.held = 0; this.shove = s; this._changed();
+    }
+    stopShoves() { if (this.shove) { this.shove = null; this._changed(); } }
+    mark(results) {
+      if (!this.lesson || this.jobRev !== this.rev) return; // the course changed while they were out on it
+      const all = [...this.items, ...(this.shove ? [this.shove] : [])], full = () => all.every(l => l.level === 1), was = full();
+      this.coped = results.filter(r => r.ending === 'finished').length;
+      if (this.coped >= results.length * 0.2) {
+        this.hopeless = 0;
+        if (!was) { for (const l of all) { l.held = l.level; l.level = Math.min(1, l.level + 0.1); } this.rejudge = true; if (full()) this.finds.push({ generation: this.generation, text: 'Everything in the lab is now full size' }); }
+      } else if (this.coped) this.hopeless = 0;
+      else if (++this.hopeless >= 12) { this.hopeless = 0; for (const l of all) l.level = Math.max(0.1, l.held || 0, Math.min(l.level, l.level - 0.1)); this.rejudge = true; } // ease off, but never below what he has managed
+    }
+
     /* The meters: what the ten best of this generation typically did, smoothed so that the needle does not twitch. */
     measure(results) {
       const top = results.slice().sort((a, b) => b.score - a.score).slice(0, 10);
       for (const k in CM.Scoring.COACH) { const v = top.reduce((a, r) => a + r.habits[k], 0) / top.length; this.habits[k] = this.habits[k] === undefined ? v : this.habits[k] * 0.7 + v * 0.3; }
     }
-    mark(lesson, results) {
-      const l = lesson && this.lessons.find(q => q.kind === lesson.kind); if (!l) return;
-      l.coped = results.filter(r => r.ending === 'finished').length;
-      if (l.coped >= results.length * 0.2 && l.level < 1) { l.held = l.level; l.level = Math.min(1, l.level + 0.1); l.hopeless = 0; this.rejudge = true; }
-      else if (l.coped === 0 && (l.hopeless = (l.hopeless || 0) + 1) >= 12 && l.level > Math.max(0.1, l.held || 0) + 0.01) { l.level = Math.max(0.1, l.held || 0, l.level - 0.1); // ease off, but never below what he has already managed
-        l.hopeless = 0; this.rejudge = true; }
-      else if (l.coped) l.hopeless = 0;
-      if (l.level === 1 && !l.mastered && l.coped >= results.length * 0.5) { l.mastered = true; this.finds.push({ generation: this.generation, text: CM.Story.LESSONS[l.kind].done }); }
-    }
-
     /* Everyone has had a turn: write it down, pick the champion, breed the next lot. */
     absorb(results, runs) {
       const n = this.generation, far = Math.max(...results.map(r => r.distance));
@@ -110,7 +109,7 @@
       if (CM.Story.isMilestone(n)) this.story.push({ generation: n, from: this.best.generation, genes: this.best.genes, ability: this.best.ability });
       this.measure(results);
       this.remember();
-      this.mark(this.lesson, results); for (const s of this.alsoDid) this.mark(s.lesson, s.results); this.alsoDid = [];
+      this.mark(results);
       // Doing well on the harness? Loosen it a little.
       const good = results.filter(r => r.ending === 'finished' && r.steps >= 8).length;
       if (this.help > 0 && good >= results.length * 0.15) this.help = this.help < 0.04 ? 0 : this.help * 0.93;
@@ -121,19 +120,19 @@
       this.seed = this.newSeed();
     }
     runGeneration() {
-      const first = this.jobs().map(j => run(j, this.challenge)), more = this.others(), results = this.combine(first, more, more.map(j => run(j, this.challenge)));
+      const results = this.jobs().map(j => run(j, this.challenge));
       this.absorb(results, this.checks(results).map(j => run(j, this.challenge)));
     }
 
     save() {
       const b = this.best;
       return {
-        generation: b.generation, score: b.score, distance: b.distance, reached: this.generation, record: this.record, help: this.help, familyBegan: this.familyBegan, history: this.history, coach: this.coach, world: this.world, lessons: this.lessons, finds: this.finds, genes: Array.from(b.genes),
+        generation: b.generation, score: b.score, distance: b.distance, reached: this.generation, record: this.record, help: this.help, familyBegan: this.familyBegan, history: this.history, coach: this.coach, world: this.world, items: this.items, shove: this.shove, finds: this.finds, genes: Array.from(b.genes),
         ability: b.ability, family: this.evo.save(), story: this.story.map(c => Object.assign({}, c, { genes: Array.from(c.genes) })),
       };
     }
     restore(d) {
-      this.lessons = (d.lessons || []).map(l => Object.assign({}, l));
+      this.items = (d.items || []).map(i => Object.assign({}, i)); this.shove = d.shove ? Object.assign({}, d.shove) : null;
       if (d.world) this.world = Object.assign({}, d.world);
       if (d.family) this.evo.resume(d.family, d.reached); else this.evo.startFrom(d.genes, d.reached);
       this.best = { genes: Float64Array.from(d.genes), score: d.score, distance: d.distance, generation: d.generation, ability: d.ability || CM.Story.abilityFrom(this.recheck(d.genes).map(j => run(j, this.challenge))) };

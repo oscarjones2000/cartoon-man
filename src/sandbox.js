@@ -3,7 +3,7 @@
 (function (CM) {
   'use strict';
   const P = CM.Physics, pl = CM.planck, V = (x, y) => new pl.Vec2(x, y), S = P.SKIN;
-  const MOST = 20, THINK_EVERY = 4;
+  const THINK_EVERY = 4;
   const SIZES = {
     box: [{ size: 0.33, kg: 12, colour: 'white' }, { size: 0.24, kg: 5, colour: 'orange' }], // turn and turn about, as in the picture
     ball: [{ r: 0.11, kg: 1, colour: 'white' }],
@@ -25,6 +25,21 @@
     return p;
   }
 
+  /* An object from the course, standing on the floor. level: how much of its full size it has grown to. */
+  function build(item, level) {
+    const p = Object.assign({ id: item.id, kind: item.kind, x: item.x, y: 0, angle: 0 }, SIZES[item.kind][item.v % SIZES[item.kind].length]), f = 0.1 + 0.9 * level;
+    if (p.kind === 'ramp') p.height *= level;
+    if (p.kind === 'ball') { p.r *= 0.4 + 0.6 * level; p.y = p.r; }
+    if (p.kind === 'box') { p.size *= f; p.kg *= f * f; p.y = p.size / 2; }
+    return p;
+  }
+  /* How far a point (seen from the object) is from its outline. */
+  function distanceToProp(p, x, y) {
+    if (p.kind === 'ball') return Math.hypot(x, y) - p.r;
+    if (p.kind === 'box') return Math.max(Math.abs(x), Math.abs(y)) - p.size / 2;
+    return Math.max(-y, Math.abs(x) - p.length / 2, y - p.height * (x / p.length + 0.5));
+  }
+
   /* How far a point is from a part's outline: 0 or less means inside. */
   function distanceTo(shape, x, y) {
     let best = 1e9;
@@ -36,6 +51,15 @@
   }
   const FRONT_FIRST = ['handR', 'foreArmR', 'upperArmR', 'head', 'thighR', 'shinR', 'toesR', 'footR', 'torso', 'pelvis', 'thighL', 'shinL', 'toesL', 'footL', 'upperArmL', 'foreArmL', 'handL'];
 
+  function pickPart(doll, x, y, slack) {
+    let best = null, near = slack;
+    for (const n of FRONT_FIRST) {
+      const b = doll.parts[n], q = b.getLocalPoint(V(x, y)), d = distanceTo(P.PARTS[n.replace(/[LR]$/, '')].shape, q.x, q.y);
+      if (d <= 0) return { body: b, part: n, gap: 0 }; if (d < near) { near = d; best = { body: b, part: n, gap: d }; }
+    }
+    return best;
+  }
+
   class Sandbox {
     /* keep: what an earlier sandbox's carry() returned, so objects stay put when a new dummy steps in. */
     constructor(genes, seed, world, keep) {
@@ -43,7 +67,6 @@
       this.body = new P.Ragdoll({ rand: CM.randomiser(seed), world, startX: this._clearSpot(keep ? keep.x : 0, props) });
       this.brain = new CM.Brain(genes); this.sense = this.body.sense(); this.startX = this.sense.hipX;
       this.tick = 0; this.fallen = false; this.wobbling = 0; this.rest = 0; this.shoves = []; this.held = null;
-      this.made = keep ? keep.made : 0;
       for (const p of props) put(this.body, p);
     }
     get props() { return this.body.props; }
@@ -58,15 +81,14 @@
       return x;
     }
     carry() {
-      return { made: this.made, x: this.sense.hipX - 0.4, props: this.props.map(p => { const b = p.body, at = b.getPosition(), v = b.getLinearVelocity(), { body, before, ...plain } = p; return Object.assign(plain, { x: at.x, y: at.y, angle: b.getAngle(), vx: v.x, vy: v.y, spin: b.getAngularVelocity() }); }) };
+      return { x: this.sense.hipX - 0.4, props: this.props.map(p => { const b = p.body, at = b.getPosition(), v = b.getLinearVelocity(), { body, before, ...plain } = p; return Object.assign(plain, { x: at.x, y: at.y, angle: b.getAngle(), vx: v.x, vy: v.y, spin: b.getAngularVelocity() }); }) };
     }
 
     /* ---------- Objects ---------- */
-    add(kind, x) {
-      if (this.props.length >= MOST) return false;
-      const kinds = SIZES[kind], p = Object.assign({ kind, x, y: 0, angle: 0 }, kinds[kind === 'box' ? this.made++ % kinds.length : 0]);
-      if (kind !== 'ramp') { p.y = 1.6; for (const q of this.props) { const at = q.body.getPosition(); if (Math.abs(at.x - x) < 0.5) p.y = Math.max(p.y, at.y + 0.6); } }
-      put(this.body, p); return true;
+    add(item, x) { // drop one of the lab's objects in from above, at x
+      const p = build(item, 1); p.x = x;
+      if (p.kind !== 'ramp') { p.y = 1.6; for (const q of this.props) { const at = q.body.getPosition(); if (Math.abs(at.x - x) < 0.5) p.y = Math.max(p.y, at.y + 0.6); } }
+      put(this.body, p);
     }
     remove(p) {
       if (this.held && this.held.prop === p) this.release();
@@ -77,16 +99,10 @@
 
     /* ---------- What is under the pointer? ---------- */
     pick(x, y, slack = 0.05, propsOnly = false) {
-      let best = null, near = slack;
-      if (!propsOnly) for (const n of FRONT_FIRST) {
-        const b = this.body.parts[n], q = b.getLocalPoint(V(x, y)), d = distanceTo(P.PARTS[n.replace(/[LR]$/, '')].shape, q.x, q.y);
-        if (d <= 0) return { body: b, part: n }; if (d < near) { near = d; best = { body: b, part: n }; }
-      }
+      let best = propsOnly ? null : pickPart(this.body, x, y, slack), near = best ? best.gap : slack;
+      if (best && best.gap === 0) return best;
       for (const p of [...this.props].reverse()) {
-        const q = p.body.getLocalPoint(V(x, y)); let d;
-        if (p.kind === 'ball') d = Math.hypot(q.x, q.y) - p.r;
-        else if (p.kind === 'box') d = Math.max(Math.abs(q.x), Math.abs(q.y)) - p.size / 2;
-        else d = Math.max(-q.y, Math.abs(q.x) - p.length / 2, q.y - p.height * (q.x / p.length + 0.5));
+        const q = p.body.getLocalPoint(V(x, y)), d = distanceToProp(p, q.x, q.y);
         if (d <= 0) return { body: p.body, prop: p }; if (d < near) { near = d; best = { body: p.body, prop: p }; }
       }
       return best;
@@ -135,31 +151,22 @@
       this.rest = this.fallen && !h && !this.shoves.length ? this.rest + P.STEP : 0;
     }
   }
-  /* ---------- Lessons ----------
-     What the crowd practises after you do something to him. level (0 to 1) is how hard: it starts easy and climbs to
-     what you really did. Everyone in a generation meets the same thing at the same moment, so it is a fair race. */
+  /* ---------- The course ----------
+     One attempt's own copy of everything in the lab, all at once: every object, in the same place each time, and your
+     shoves. Everyone in a generation meets the same shoves at the same moments, so it is a fair race. */
   class Lesson {
     constructor(body, spec, seed) {
-      const r = this.rand = CM.randomiser(seed ^ 0x3c6ef372), k = spec.level; this.body = body; this.spec = spec; this.next = 1 + r() * 1.5; this.left = 0;
-      if (spec.kind === 'shove') return;
-      const base = SIZES[spec.kind][0], gap = 4;
-      // Always in the same places, every time: only the size grows as he gets better.
-      for (let i = 0, x = 2; i < 3; i++, x += gap) {
-        const p = Object.assign({ kind: spec.kind, x, y: 0, angle: 0 }, spec.kind === 'box' ? SIZES.box[i % 2] : base);
-        if (p.kind === 'ramp') { p.x += p.length / 2; p.height *= k; } if (p.kind === 'ball') { p.r *= 0.4 + 0.6 * k; p.y = p.r; }
-        if (p.kind === 'box') { const f = 0.1 + 0.9 * k; p.size *= f; p.kg *= f * f; p.y = p.size / 2; }
-        put(body, p);
-      }
+      this.rand = CM.randomiser(seed ^ 0x3c6ef372); this.body = body; this.shove = spec.shove; this.next = 1 + this.rand() * 1.5; this.left = 0;
+      for (const item of spec.items) put(body, build(item, item.level));
     }
     step() {
-      if (this.spec.kind !== 'shove') return;
-      const b = this.body, torso = b.parts.torso, s = this.spec;
-      if (this.left > 0) { this.left--; torso.applyForceToCenter(V(this.force, 0), true); return; }
+      const b = this.body, s = this.shove; if (!s) return;
+      if (this.left > 0) { this.left--; b.parts.torso.applyForceToCenter(V(this.force, 0), true); return; }
       if (b.time < this.next) return;
-      const total = s.left + s.right, way = this.rand() * total < s.right ? s.right : -s.left;
+      const way = this.rand() * (s.left + s.right) < s.right ? s.right : -s.left;
       this.force = way * s.level * (0.7 + 0.3 * this.rand()) * 10; this.left = 12; this.next = b.time + 2 + this.rand() * 1.5;
     }
   }
 
-  CM.Sandbox = Sandbox; CM.Lesson = Lesson; CM.Props = { SIZES, outline, MOST };
+  CM.Sandbox = Sandbox; CM.Lesson = Lesson; CM.Props = { outline, build, distanceTo: distanceToProp, pickPart };
 })(globalThis.CM);

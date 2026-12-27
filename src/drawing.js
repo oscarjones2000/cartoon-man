@@ -68,6 +68,12 @@
     if (!ring) { g.lineWidth = LINE * 0.8; g.beginPath(); g.moveTo(-p.r, 0); g.lineTo(p.r, 0); g.stroke(); } // a seam, so you can see it roll
     g.restore();
   }
+  /* The full size of something that is still growing. */
+  function drawPlan(g, p) {
+    const ring = CM.Props.outline(p); g.save(); g.translate(p.x, p.y); g.setLineDash([0.035, 0.03]); g.lineWidth = 0.011; g.strokeStyle = '#4d525e'; g.beginPath();
+    if (ring) { ring.forEach(q => g.lineTo(q[0], q[1])); g.closePath(); } else g.arc(0, 0, p.r, 0, TAU);
+    g.fillStyle = p.colour === 'orange' ? 'rgba(238,131,83,.18)' : 'rgba(255,255,255,.45)'; g.fill(); g.stroke(); g.restore();
+  }
   function drawArrow(g, [x1, y1, x2, y2]) {
     const a = Math.atan2(y2 - y1, x2 - x1), len = Math.hypot(x2 - x1, y2 - y1); if (len < 0.03) return;
     g.strokeStyle = g.fillStyle = '#c2410c'; g.lineWidth = 0.025; g.lineCap = 'round';
@@ -117,7 +123,7 @@
       return { rows, cols: Math.ceil(n / rows) };
     }
 
-    _scene(g, w, h, cam, { trials, star: lead, ghosts, dt, level, ahead = 0.25, floorShare = 0.16, floorPx, blend = 1, arrow, hold }) {
+    _scene(g, w, h, cam, { trials, star: lead, ghosts, dt, level, ahead = 0.25, floorShare = 0.16, floorPx, blend = 1, arrow, hold, plans = [] }) {
       const floor = h - (floorPx ? Math.min(floorPx, h * 0.45) : Math.max(h * floorShare, floorShare > 0.1 && h > 380 ? 104 : 30)), scale = Math.min(floor / 2.32, w / 2.2);
       const pose = lead && shown(lead.body.pose(), lead.before, blend), want = hold ? cam.camX : pose ? pose.pelvis.x + ahead : 0.6;
       cam.camX += (want - cam.camX) * (Math.abs(want - cam.camX) > 6 ? 1 : 1 - Math.exp(-dt * 6));
@@ -135,6 +141,7 @@
       g.beginPath(); g.moveTo(pts[0][0], -9); for (const p of pts) g.lineTo(p[0], p[1]); g.lineTo(pts[pts.length - 1][0], -9); g.closePath(); g.fillStyle = FLOOR; g.fill();
       if (ghosts) for (const t of trials) if (t !== lead && t.sense.hipX > a - 1 && t.sense.hipX < b + 1) { g.globalAlpha = t.done ? 0.07 : 0.17; drawGhost(g, t.body.pose()); }
       g.globalAlpha = 1;
+      for (const p of plans) drawPlan(g, p);
       if (lead && lead.props) for (const p of lead.props) drawProp(g, p, blend);
       if (lead) { if (lead.body.help > 0 && !lead.body.limp) drawHarness(g, pose, lead.body.help, floor / scale); drawDummy(g, pose); }
       // the floor line sits just below floor level, so shoes rest on top of it

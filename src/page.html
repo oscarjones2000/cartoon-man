@@ -46,14 +46,10 @@
       <div class="title"><h1>Crash test dummy</h1><p>Test lab. Built to fall over.</p></div>
       <nav class="bar" aria-label="Lab controls">
         <button id="pause" aria-pressed="false">Pause</button>
-        <button id="fast" aria-pressed="true">Learn faster</button>
-        <button id="crowd" aria-pressed="true">Crowd</button>
-        <button id="watch" aria-pressed="false" disabled>Best only</button>
-        <button id="trained" hidden>Trained dummy</button>
+        <button id="crowd">Watch the best one</button>
         <button id="p-progress" aria-expanded="false" aria-controls="progress">Progress</button>
         <button id="p-sliders" aria-expanded="false" aria-controls="sliders">Coach</button>
         <button id="p-world" aria-expanded="false" aria-controls="world">Lab</button>
-        <button id="p-data" aria-expanded="false" aria-controls="data">Data</button>
       </nav>
     </div>
     <button id="carry" hidden></button>
@@ -64,6 +60,7 @@
       <div class="track"><div id="gauge"></div></div><p id="held" class="strong"></p>
       <div id="lessons" hidden><h2>Learning to handle</h2></div>
       <h2>Discoveries</h2><ul id="finds"></ul>
+      <div class="row"><button id="p-data" aria-expanded="false" aria-controls="data">Save, graph and more</button></div>
     </section>
     <section class="panel" id="sliders" aria-label="Coach him" hidden><h2>Coach him</h2><p>What earns points. Moving forward without falling always counts. Blue is how much he does it now; the black mark is where he was when you moved the slider.</p>
       <label for="c-speed">Speed</label><input id="c-speed" type="range" min="0" max="100" step="5"><div class="meter"><div id="m-speed"></div><i id="w-speed" hidden></i></div><p class="now" id="n-speed"></p>
@@ -77,7 +74,7 @@
     <label for="l-gravity">Gravity <span id="v-gravity"></span></label><input id="l-gravity" type="range" min="10" max="200" step="5">
     <label for="l-grip">Floor grip <span id="v-grip"></span></label><input id="l-grip" type="range" min="5" max="150" step="5">
     <label for="l-slow">Slow motion <span id="v-slow"></span></label><input id="l-slow" type="range" min="0" max="90" step="5">
-    <div class="row"><button id="normal">Back to normal</button></div>
+    <div class="row"><button id="normal">Back to normal</button><button id="fast" aria-pressed="true">Learn faster</button><button id="trained" hidden>See a trained dummy</button></div>
     </section>
     <section class="panel" id="data" aria-label="Data" hidden>
     <p id="status" class="strong"></p>

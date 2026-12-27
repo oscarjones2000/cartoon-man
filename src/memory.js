@@ -11,7 +11,9 @@
 
   const coach = c => !!c && Object.keys(CM.Scoring.COACH).every(k => num(c[k]) && c[k] >= 0 && c[k] <= 1);
   const world = w => !!w && num(w.gravity) && w.gravity >= 0.1 && w.gravity <= 2 && num(w.grip) && w.grip >= 0.05 && w.grip <= 1.5;
-  const lesson = l => !!l && ['shove', 'ramp', 'box', 'ball'].includes(l.kind) && num(l.level) && l.level > 0 && l.level <= 1 && (l.kind !== 'shove' || (num(l.left) && num(l.right) && l.left >= 0 && l.right >= 0 && l.left <= 200 && l.right <= 200));
+  const level = l => num(l.level) && l.level > 0 && l.level <= 1, push = v => num(v) && v >= 0 && v <= 200;
+  const item = i => !!i && whole(i.id) && ['box', 'ball', 'ramp'].includes(i.kind) && (i.v === 0 || i.v === 1) && num(i.x) && i.x >= 0 && i.x <= 16 && level(i);
+  const shove = s => !!s && push(s.left) && push(s.right) && level(s);
   const find = f => !!f && whole(f.generation) && typeof f.text === 'string' && f.text.length < 200;
 
   /* Returns the data if it really is one of his brains, otherwise null. Brains from the
@@ -25,7 +27,7 @@
   function check(d) {
     const ok = d && d.kind === KIND && d.version === VERSION && genes(d.genes) && [d.generation, d.reached].every(whole) && [d.score, d.distance, d.record, d.help].every(num)
       && Array.isArray(d.history) && d.history.every(p => p && whole(p.generation) && [p.best, p.average, p.score].every(num))
-      && (d.ability == null || ability(d.ability)) && (d.family == null || family(d.family)) && (d.coach == null || coach(d.coach)) && (d.world == null || world(d.world)) && (d.lessons == null || (Array.isArray(d.lessons) && d.lessons.length <= 4 && d.lessons.every(lesson))) && (d.finds == null || (Array.isArray(d.finds) && d.finds.every(find))) && (d.story == null || (Array.isArray(d.story) && d.story.every(chapter)));
+      && (d.ability == null || ability(d.ability)) && (d.family == null || family(d.family)) && (d.coach == null || coach(d.coach)) && (d.world == null || world(d.world)) && (d.items == null || (Array.isArray(d.items) && d.items.length <= 6 && d.items.every(item))) && (d.shove == null || shove(d.shove)) && (d.finds == null || (Array.isArray(d.finds) && d.finds.every(find))) && (d.story == null || (Array.isArray(d.story) && d.story.every(chapter)));
     return ok ? d : null;
   }
   const pack = training => JSON.stringify(Object.assign({ kind: KIND, version: VERSION }, training.save()));
