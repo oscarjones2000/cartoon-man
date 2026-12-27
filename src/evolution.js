@@ -4,7 +4,7 @@
    the random tweaks also evolves: bigger while progress is steady in one direction, smaller for fine-tuning. */
 (function (CM) {
   'use strict';
-  const SETTINGS = { population: 50, startNoise: 0.3, afterLoadNoise: 0.05, speedUp: 6 };
+  const SETTINGS = { population: 50, startNoise: 0.2, help: 1, afterLoadNoise: 0.05, speedUp: 14 };
 
   class Evolution {
     constructor(size, seed, settings = {}) {
@@ -33,6 +33,12 @@
     gauss() { return Math.sqrt(-2 * Math.log(1 - this.rand())) * Math.cos(2 * Math.PI * this.rand()); }
     noise(s) { return Float64Array.from({ length: this.size }, () => this.gauss() * s); }
     _child() { return this.recipe.map((r, i) => r + this.tweak * Math.sqrt(this.spread[i]) * this.gauss()); }
+
+    /* Give up on this family and begin again with random brains. */
+    startOver() {
+      this._around(new Float64Array(this.size), this.cfg.startNoise);
+      this.population = this.population.map(() => this._child()); this.generation++;
+    }
 
     /* Restart the family from one saved brain: itself plus slightly tweaked copies. */
     startFrom(genes, generation) {

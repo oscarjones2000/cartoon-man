@@ -1,68 +1,35 @@
-# Cartoon Man Learns to Walk
+# Crash test dummy
 
-**To play:** download `index.html` and double-click it. Nothing to install, and no internet needed.
+**To open:** download `index.html` and double-click it. Nothing to install, and no internet needed.
 
-**To see a trained man straight away:** press **Load brain** and choose `trained-brain.json`.
+This is stage 1 (body, look and walking) of an open test lab. It is still being worked on.
+
+- **To go back to the cartoon man:** open `versions/1-cartoon-man/index.html`. That folder is a complete copy and is left alone.
+- **Trained walkers** are kept in `brains`. `walker-1.json` is the one built into the lab.
 
 ## How he learns
 
-1. Fifty copies of him start with random brains. Nearly all fall over at once.
-2. Each one gets a score for real steps, distance, staying upright and moving smoothly.
-3. The next fifty are born from a blend of the best brains, with small random changes.
-4. Repeat. Nobody ever shows him how to walk.
+Fifty copies start with random brains. Each is scored, and the next fifty come from a blend of the best, plus random
+changes. Nothing tells him how to walk, and his left and right sides share nothing.
 
-One built-in head start: his left and right legs share the same wiring, mirrored, as in most animals. A trick learned
-with one leg works for the other. It says nothing about when or how to move.
+**The harness.** Beginners learn on a harness, like a toddler on walking reins. It keeps his chest upright and draws him
+forward, but never moves his arms or legs. It loosens as he improves until it is gone. The best walker is always chosen
+by runs without it, and the trained dummy never uses it.
 
-## The buttons
+## Where everything lives
 
-| Button | What it does |
-|---|---|
-| Pause | Freezes everything |
-| 1×, 2×, 4×, Fastest | Training speed. "Fastest" goes as fast as your computer can |
-| Watch best only | Shows the best brain so far on his own, at normal speed. Training carries on behind |
-| Life story | Replays the best walker he had at generations 1, 10, 25, 50, 100, 250, 500, 1000 and so on, side by side from the same start. "Same brain" means nobody had beaten the previous one yet |
-| Save brain / Load brain | Keeps his brain, graph and life story as a small file, or brings one back |
-| Reset | Wipes his memory (it asks first) |
-
-The dark strip sums him up in plain English. It describes what his best brain typically did in five test runs.
-
-Training stops while the browser tab is hidden.
-
-## Autosave
-
-His brain, graph and life story are saved in your browser as he trains, and come back when you reopen the game. They stay
-in that browser on that computer. Clearing your browsing data or using a private window loses them, and some browsers may
-lose them if you move or rename the file. For a safe copy, use **Save brain**. Keep the game open in one tab only: two
-tabs share the same autosave, so the last one to save wins. **Reset** wipes the autosave too.
-
-## Proof
-
-See [proof/RESULTS.md](proof/RESULTS.md).
-
-## Where everything lives (for adding things later)
-
-Edit the files in `src`, not `index.html`, then run `node tools/build.js` to rebuild it.
+Edit the files in `src`, not `index.html`, then run `node tools/build.js`.
 
 | File | Its one job |
 |---|---|
-| `src/physics.js` | The body, the motors and the ground |
+| `src/physics.js` | The body, joints, motors, harness and floor |
 | `src/brain.js` | The neural network |
-| `src/scoring.js` | What counts as good, what counts as cheating |
-| `src/evolution.js` | Breeding the next generation |
-| `src/trial.js` | One man's turn, and the list of challenges |
-| `src/training.js` | Running generation after generation |
-| `src/story.js` | Milestones and the plain-English descriptions |
-| `src/memory.js` | Autosave, and checking saved files |
-| `src/drawing.js` | All the pictures and faces |
-| `src/game.js`, `src/page.html` | Buttons and page layout |
+| `src/scoring.js` | The rewards, all listed at the top under `RULES` |
+| `src/evolution.js`, `src/training.js`, `src/trial.js` | Breeding, generations, and one attempt |
+| `src/crew.js` | Background helpers for "Learn faster" |
+| `src/story.js`, `src/memory.js` | Plain-English descriptions, and saving |
+| `src/drawing.js`, `src/game.js`, `src/page.html` | Pictures, buttons and page |
 
-- **Jumping:** a new scorer in `scoring.js`, plus an entry in `CHALLENGES` in `trial.js`.
-- **Stairs:** a new ground shape in `LEVELS` in `physics.js`, plus a `CHALLENGES` entry. He will also need a new brain input so he can see the next step.
-- **Kicking a ball:** a ball in `physics.js`, brain inputs for where it is, a scorer, and a picture in `drawing.js`.
+`node tools/exam.js brains/walker-1.json` tests a saved walker on 100 new starts with no harness.
 
-Adding brain inputs changes the brain's size, so older saved brains will not load afterwards.
-
-`node tools/proof.js` repeats the graphics-free proof (about four minutes).
-
-Physics engine: [Planck.js](https://github.com/piqnt/planck.js) 1.4.2, a JavaScript version of Box2D, MIT licence (`vendor/planck-LICENSE.txt`).
+Physics engine: [Planck.js](https://github.com/piqnt/planck.js) 1.4.2, MIT licence (`vendor/planck-LICENSE.txt`).

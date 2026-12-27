@@ -1,41 +1,60 @@
-/* PHYSICS — the world and the ragdoll. Knows nothing about brains, points or drawing.
+/* PHYSICS — the world and the dummy's body. Knows nothing about brains, points or drawing.
    Uses Planck.js (a JavaScript version of Box2D). Units: metres, kilograms, seconds, radians. */
 (function (CM) {
   'use strict';
   const pl = CM.planck, V = (x, y) => new pl.Vec2(x, y);
-  const STEP = 1 / 60;
+  const STEP = 1 / 120;
+  pl.Settings.linearSlop = 0.002; // how much touching things may overlap: 2 mm
+  const SKIN = 2 * pl.Settings.linearSlop; // Box2D gives flat shapes a thin invisible skin; allowed for below
 
-  // Each part: size (half width, half height), weight in kg.
+  /* ---------- The body, measured from the reference picture ----------
+     Measurements are in picture pixels; PX turns them into metres so that he stands 1.75 m tall.
+     Every part is made of rounded "capsules": [x1, y1, radius1, x2, y2, radius2], measured from the part's own
+     joint, standing straight and facing right. Physics and drawing both use this one list, so they always match. */
+  const PX = 0.00182;
   const PARTS = {
-    torso:    { hw: 0.13, hh: 0.24, kg: 16 },
-    head:     { r: 0.27, kg: 3 },
-    thigh:    { hw: 0.06, hh: 0.20, kg: 4.5 },
-    shin:     { hw: 0.05, hh: 0.20, kg: 3 },
-    foot:     { hw: 0.17, hh: 0.045, kg: 1.2 },
-    upperArm: { hw: 0.04, hh: 0.16, kg: 1 },
-    foreArm:  { hw: 0.035, hh: 0.16, kg: 0.8 },
+    pelvis:   { kg: 10.7, shape: [[2, 24, 51, 0, 0, 54]] },
+    torso:    { kg: 26,   shape: [[4, 40, 50, 8, 163, 68]] },
+    head:     { kg: 5.5,  shape: [[5, 76, 53, 8, 108, 61], [55, 86, 11, 66, 80, 11]] },
+    thigh:    { kg: 7.5,  shape: [[0, 0, 47, 0, -232, 35]] },
+    shin:     { kg: 3.5,  shape: [[0, 0, 32, 0, -228, 21]] },
+    foot:     { kg: 1.2,  shape: [[-30, -33, 20, 71, -37, 16], [0, 0, 21, 71, -37, 16]] },
+    toes:     { kg: 0.4,  shape: [[0, 0, 16, 41, 0, 16]] },
+    upperArm: { kg: 2.1,  shape: [[0, 0, 32, 0, -154, 24]] },
+    foreArm:  { kg: 1.3,  shape: [[0, 0, 23, 0, -137, 14]] },
+    hand:     { kg: 0.5,  shape: [[0, 0, 17, 0, -49, 19]] },
   };
+  for (const n in PARTS) PARTS[n].shape = PARTS[n].shape.map(c => c.map(v => v * PX));
 
-  // The motorised joints, in the order the brain drives them.
-  // lo/hi = how far the joint can bend, rest = where a "do nothing" command puts it, torque = strength.
-  const MOTORS = [
-    { name: 'hipL',      label: 'L hip',      lo: -0.6, rest: 0.12,  hi: 1.1,  torque: 160 },
-    { name: 'hipR',      label: 'R hip',      lo: -0.6, rest: 0.12,  hi: 1.1,  torque: 160 },
-    { name: 'kneeL',     label: 'L knee',     lo: -1.7, rest: -0.24, hi: 0,    torque: 130 },
-    { name: 'kneeR',     label: 'R knee',     lo: -1.7, rest: -0.24, hi: 0,    torque: 130 },
-    { name: 'ankleL',    label: 'L ankle',    lo: -0.6, rest: 0.17,  hi: 0.6,  torque: 70 },
-    { name: 'ankleR',    label: 'R ankle',    lo: -0.6, rest: 0.17,  hi: 0.6,  torque: 70 },
-    { name: 'shoulderL', label: 'L shoulder', lo: -1.3, rest: 0,     hi: 1.5,  torque: 18 },
-    { name: 'shoulderR', label: 'R shoulder', lo: -1.3, rest: 0,     hi: 1.5,  torque: 18 },
-  ];
-  const STIFFNESS = 12, MAX_JOINT_SPEED = 9;
-
-  /* LEVELS — the ground, as a list of [x, y] points joined by straight lines.
-     Stairs, for example, would be another entry here with more points. */
-  const LEVELS = {
-    flat: { ground: [[-30, 0], [300, 0]] },
+  const D = Math.PI / 180;
+  /* ---------- Joints ----------
+     at = where the joint sits on the parent part. lo/hi = furthest bend either way, in degrees, close to a real person's.
+     rest = where a "do nothing" command leaves it. torque = strength. motor: true means the brain drives it. */
+  const JOINTS = {
+    waist:    { a: 'pelvis',   b: 'torso',    at: [4, 69],    lo: -45, hi: 20,  rest: 0,   torque: 180, motor: true },
+    neck:     { a: 'torso',    b: 'head',     at: [9, 205],   lo: -40, hi: 40,  rest: 0,   torque: 20 },
+    hip:      { a: 'pelvis',   b: 'thigh',    at: [0, 0],     lo: -25, hi: 115, rest: 8,   torque: 200, motor: true, pair: true },
+    knee:     { a: 'thigh',    b: 'shin',     at: [0, -232],  lo: -135, hi: 0,  rest: -14, torque: 180, motor: true, pair: true },
+    ankle:    { a: 'shin',     b: 'foot',     at: [0, -228],  lo: -45, hi: 22,  rest: 8,   torque: 140, motor: true, pair: true },
+    toe:      { a: 'foot',     b: 'toes',     at: [71, -37],  lo: -25, hi: 60,  rest: 0,   torque: 25,  motor: true, pair: true },
+    shoulder: { a: 'torso',    b: 'upperArm', at: [8, 168],   lo: -50, hi: 170, rest: 0,   torque: 45,  motor: true, pair: true },
+    elbow:    { a: 'upperArm', b: 'foreArm',  at: [0, -154],  lo: 0,   hi: 145, rest: 15,  torque: 30,  motor: true, pair: true },
+    wrist:    { a: 'foreArm',  b: 'hand',     at: [0, -137],  lo: -60, hi: 60,  rest: 0,   torque: 3,   pair: true },
   };
+  for (const n in JOINTS) { const j = JOINTS[n]; j.at = j.at.map(v => v * PX); j.lo *= D; j.hi *= D; j.rest *= D; }
+  const SIDED = ['thigh', 'shin', 'foot', 'toes', 'upperArm', 'foreArm', 'hand'];
 
+  // The full list with left and right spelled out, parents before children.
+  const LINKS = [];
+  for (const n in JOINTS) for (const s of JOINTS[n].pair ? ['L', 'R'] : ['']) {
+    const j = JOINTS[n], name = p => (SIDED.includes(p) ? p + s : p);
+    LINKS.push(Object.assign({}, j, { name: n + s, kind: n, side: s, a: name(j.a), b: name(j.b) }));
+  }
+  const MOTORS = LINKS.filter(l => l.motor);
+  const STIFFNESS = 14, MAX_JOINT_SPEED = 12;
+
+  /* LEVELS — the ground, as a list of [x, y] points joined by straight lines. */
+  const LEVELS = { flat: { ground: [[-60, 0], [400, 0]] } };
   function groundHeight(points, x) {
     for (let i = 1; i < points.length; i++) {
       const a = points[i - 1], b = points[i];
@@ -44,147 +63,140 @@
     return points[points.length - 1][1];
   }
 
+  /* The four corners where the straight sides of a capsule meet its round ends. */
+  function sides([x1, y1, r1, x2, y2, r2]) {
+    const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy), base = Math.atan2(dy, dx), open = Math.acos((r1 - r2) / len);
+    const p = (x, y, r, a) => [x + r * Math.cos(a), y + r * Math.sin(a)];
+    return [p(x1, y1, r1, base - open), p(x2, y2, r2, base - open), p(x2, y2, r2, base + open), p(x1, y1, r1, base + open)];
+  }
+
   class Ragdoll {
     /* opts.level: a LEVELS entry. opts.rand: random source for the slightly wobbly starting pose. */
     constructor(opts = {}) {
       this.level = opts.level || LEVELS.flat;
       const rand = opts.rand || (() => 0.5), wob = a => (rand() * 2 - 1) * a;
-      const world = this.world = new pl.World({ gravity: V(0, -9.81) });
-      this.time = 0;
-      this.parts = {};
-      this.joints = {};
+      const world = this.world = new pl.World({ gravity: V(0, -9.81), continuousPhysics: false });
+      this.time = 0; this.help = opts.help || 0; this.parts = {}; this.joints = {}; this.limp = false;
       this.targets = MOTORS.map(m => m.rest);
-      this.limp = false;
-      this.touching = { footL: 0, footR: 0 };
-      this.crashed = null; // name of the first body part (other than a foot) to hit the floor
+      this.touching = { heelL: 0, heelR: 0, toesL: 0, toesR: 0 };
+      this.crashed = null; // first part other than a foot to hit the floor
 
       this.ground = world.createBody();
-      this.ground.createFixture(new pl.Chain(this.level.ground.map(p => V(p[0], p[1]))), { friction: 1 });
-      this.ground.setUserData('ground');
-
-      // Starting pose: built joint by joint from the hips so that everything lines up.
-      const lead = rand() < 0.5 ? 1 : -1;
-      const pose = {};
-      for (const m of MOTORS) pose[m.name] = m.rest + wob(0.04);
-      pose.hipL += 0.12 * lead; pose.hipR -= 0.12 * lead;
-      const lean = wob(0.03), hip = { x: 0, y: 1 };
-      const add = (name, spec, x, y, angle) => {
-        const b = world.createDynamicBody({ position: V(x, y), angle, linearDamping: 0.02, angularDamping: 0.05 });
-        const shape = spec.r ? new pl.Circle(spec.r) : new pl.Box(spec.hw, spec.hh);
-        const area = spec.r ? Math.PI * spec.r * spec.r : 4 * spec.hw * spec.hh;
-        // Body parts ignore each other and only collide with the scenery.
-        b.createFixture(shape, { density: spec.kg / area, friction: name.startsWith('foot') ? 1 : 0.5, filterGroupIndex: -1 });
-        b.setUserData(name);
-        this.parts[name] = b;
-        return b;
-      };
-      const at = (o, a, dx, dy) => ({ x: o.x + dx * Math.cos(a) - dy * Math.sin(a), y: o.y + dx * Math.sin(a) + dy * Math.cos(a) });
-      const link = (name, a, b, p, lo, hi, torque) => {
-        this.joints[name] = world.createJoint(new pl.RevoluteJoint({
-          enableLimit: true, lowerAngle: lo, upperAngle: hi, enableMotor: true, maxMotorTorque: torque, motorSpeed: 0,
-        }, a, b, V(p.x, p.y)));
-        // Angles are measured from "straight", not from the starting pose.
-        this.joints[name].m_referenceAngle = 0;
-      };
-      const P = PARTS, M = {};
-      for (const m of MOTORS) M[m.name] = m;
-      const jm = (n, a, b, p) => link(n, a, b, p, M[n].lo, M[n].hi, M[n].torque);
-
-      const tc = at(hip, lean, 0, P.torso.hh), torso = add('torso', P.torso, tc.x, tc.y, lean);
-      const neck = at(hip, lean, 0, 2 * P.torso.hh), hc = at(neck, lean, 0.02, P.head.r * 0.9);
-      const head = add('head', P.head, hc.x, hc.y, lean);
-      link('neck', torso, head, neck, -0.35, 0.35, 12);
-      for (const s of ['L', 'R']) {
-        const a1 = lean + pose['hip' + s], c1 = at(hip, a1, 0, -P.thigh.hh), knee = at(hip, a1, 0, -2 * P.thigh.hh);
-        const thigh = add('thigh' + s, P.thigh, c1.x, c1.y, a1); jm('hip' + s, torso, thigh, hip);
-        const a2 = a1 + pose['knee' + s], c2 = at(knee, a2, 0, -P.shin.hh), ankle = at(knee, a2, 0, -2 * P.shin.hh);
-        const shin = add('shin' + s, P.shin, c2.x, c2.y, a2); jm('knee' + s, thigh, shin, knee);
-        const c3 = at(ankle, 0, 0.07, -0.06);
-        const foot = add('foot' + s, P.foot, c3.x, c3.y, 0); jm('ankle' + s, shin, foot, ankle);
-        const sh = at(hip, lean, 0, 0.42), a4 = lean + pose['shoulder' + s], c4 = at(sh, a4, 0, -P.upperArm.hh);
-        const ua = add('upperArm' + s, P.upperArm, c4.x, c4.y, a4); jm('shoulder' + s, torso, ua, sh);
-        const el = at(sh, a4, 0, -2 * P.upperArm.hh), a5 = a4 + 0.35, c5 = at(el, a5, 0, -P.foreArm.hh);
-        const fa = add('foreArm' + s, P.foreArm, c5.x, c5.y, a5); link('elbow' + s, ua, fa, el, 0, 1.4, 4);
+      // The floor is solid, 3 m deep, so nothing can slip through it.
+      for (let i = 1; i < this.level.ground.length; i++) {
+        const p = this.level.ground[i - 1], q = this.level.ground[i];
+        this.ground.createFixture(new pl.Polygon([V(p[0], p[1] - SKIN), V(p[0], p[1] - 3), V(q[0], q[1] - 3), V(q[0], q[1] - SKIN)]), { friction: 1 });
       }
-      // Lower him until his lowest shoe just meets the floor.
-      const low = Math.min(this._sole('footL'), this._sole('footR')) - 0.012;
+
+      // Starting pose: standing, left foot slightly in front, a little different every time.
+      const lead = 1, angle = { pelvis: wob(0.03) }, place = { pelvis: [0, 1] };
+      for (const l of LINKS) {
+        const bend = l.rest + (l.motor ? wob(0.03) : 0) + (l.kind === 'hip' ? 0.12 * lead * (l.side === 'L' ? 1 : -1) : 0);
+        const A = angle[l.a], p = place[l.a];
+        angle[l.b] = l.kind === 'ankle' ? 0 : A + Math.max(l.lo, Math.min(l.hi, bend));
+        place[l.b] = [p[0] + l.at[0] * Math.cos(A) - l.at[1] * Math.sin(A), p[1] + l.at[0] * Math.sin(A) + l.at[1] * Math.cos(A)];
+      }
+      for (const name in place) {
+        const kind = name.replace(/[LR]$/, ''), spec = PARTS[kind];
+        const b = world.createDynamicBody({ position: V(place[name][0], place[name][1]), angle: angle[name], angularDamping: 0.02 });
+        const def = { density: 1, friction: kind === 'foot' || kind === 'toes' ? 1 : 0.5, filterGroupIndex: -1 };
+        for (const c of spec.shape) {
+          b.createFixture(new pl.Circle(V(c[0], c[1]), c[2]), def).setUserData(kind === 'foot' ? 'heel' : kind);
+          b.createFixture(new pl.Circle(V(c[3], c[4]), c[5]), def).setUserData(kind === 'foot' ? 'toes' : kind);
+          const inner = sides([c[0], c[1], c[2] - SKIN, c[3], c[4], c[5] - SKIN]);
+          b.createFixture(new pl.Polygon(inner.map(q => V(q[0], q[1]))), def).setUserData(kind);
+        }
+        const m = { mass: 0, center: V(0, 0), I: 0 }; b.getMassData(m);
+        b.setMassData({ mass: spec.kg, center: m.center, I: m.I * spec.kg / m.mass });
+        b.setUserData(name); this.parts[name] = b;
+      }
+      for (const l of LINKS) {
+        this.joints[l.name] = world.createJoint(new pl.RevoluteJoint({
+          localAnchorA: V(l.at[0], l.at[1]), localAnchorB: V(0, 0), referenceAngle: 0,
+          enableLimit: true, lowerAngle: l.lo, upperAngle: l.hi, enableMotor: true, maxMotorTorque: l.torque, motorSpeed: 0,
+        }, this.parts[l.a], this.parts[l.b]));
+      }
+      const low = Math.min(this.lowest('footL'), this.lowest('footR'));
       for (const n in this.parts) { const b = this.parts[n], p = b.getPosition(); b.setPosition(V(p.x, p.y - low)); }
 
+      if (opts.push) for (const n in this.parts) this.parts[n].setLinearVelocity(V(opts.push, 0));
+
       const touch = (c, d) => {
-        const a = c.getFixtureA().getBody(), b = c.getFixtureB().getBody();
-        const o = a === this.ground ? b : b === this.ground ? a : null;
-        if (!o) return;
-        const n = o.getUserData();
-        if (n in this.touching) this.touching[n] += d;
-        else if (d > 0 && !this.crashed) this.crashed = n;
+        const fa = c.getFixtureA(), fb = c.getFixtureB();
+        const f = fa.getBody() === this.ground ? fb : fb.getBody() === this.ground ? fa : null;
+        if (!f) return;
+        const part = f.getBody().getUserData(), side = part.slice(-1), zone = f.getUserData();
+        if (part.startsWith('foot') || part.startsWith('toes')) { if (zone !== 'foot') this.touching[zone + side] += d; }
+        else if (d > 0 && !this.crashed) this.crashed = part;
       };
       world.on('begin-contact', c => touch(c, 1));
       world.on('end-contact', c => touch(c, -1));
     }
 
-    _sole(name) { // lowest point of a shoe, above the ground
-      const b = this.parts[name], f = PARTS.foot;
-      let low = 1e9;
-      for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
-        const p = b.getWorldPoint(V(sx * f.hw, sy * f.hh));
-        low = Math.min(low, p.y - groundHeight(this.level.ground, p.x));
+    lowest(name) { // height of a part's lowest point above the ground
+      const b = this.parts[name]; let low = 1e9;
+      for (const c of PARTS[name.replace(/[LR]$/, '')].shape) for (const i of [0, 3]) {
+        const p = b.getWorldPoint(V(c[i], c[i + 1]));
+        low = Math.min(low, p.y - c[i + 2] - groundHeight(this.level.ground, p.x));
       }
       return low;
     }
 
-    /* The brain's only way to affect the world: eight numbers from -1 to 1, one per motor. */
+    /* The brain's only way to affect the world: one number from -1 to 1 for each driven joint. */
     command(out) {
       for (let i = 0; i < MOTORS.length; i++) {
         const m = MOTORS[i], o = Math.max(-1, Math.min(1, out[i]));
         this.targets[i] = m.rest + (o > 0 ? o * (m.hi - m.rest) : o * (m.rest - m.lo));
       }
     }
-
     goLimp() {
       this.limp = true;
-      for (const m of MOTORS) { const j = this.joints[m.name]; j.setMotorSpeed(0); j.setMaxMotorTorque(m.torque * 0.04); }
+      for (const l of LINKS) { const j = this.joints[l.name]; j.setMotorSpeed(0); j.setMaxMotorTorque(l.torque * 0.03); }
+    }
+    /* TRAINING HARNESS. While learning, a beginner can be steadied like a toddler on reins: a gentle hand keeps his
+       chest upright and draws him forwards at walking pace. It never moves his legs or arms. 1 = full help, 0 = none. */
+    support(amount) {
+      const t = this.parts.torso, v = t.getLinearVelocity(), cap = (x, m) => Math.max(-m, Math.min(m, x));
+      t.applyTorque(amount * cap(-400 * t.getAngle() - 60 * t.getAngularVelocity(), 250), true);
+      t.applyForceToCenter(V(amount * cap(250 * (1.1 - v.x), 220), 0), true);
     }
 
     step() {
-      const drive = (j, target, k) => j.setMotorSpeed(Math.max(-MAX_JOINT_SPEED, Math.min(MAX_JOINT_SPEED, k * (target - j.getJointAngle()))));
-      if (!this.limp) MOTORS.forEach((m, i) => drive(this.joints[m.name], this.targets[i], STIFFNESS));
-      drive(this.joints.neck, 0, 8); drive(this.joints.elbowL, 0.35, 6); drive(this.joints.elbowR, 0.35, 6);
+      if (this.help > 0 && !this.limp) this.support(this.help);
+      if (!this.limp) {
+        const drive = (j, target, k) => j.setMotorSpeed(Math.max(-MAX_JOINT_SPEED, Math.min(MAX_JOINT_SPEED, k * (target - j.getJointAngle()))));
+        for (let i = 0; i < MOTORS.length; i++) drive(this.joints[MOTORS[i].name], this.targets[i], STIFFNESS);
+        for (const l of LINKS) if (!l.motor) drive(this.joints[l.name], l.rest, 8);
+      }
       this.world.step(STEP, 8, 3);
       this.time += STEP;
     }
 
-    /* Where everything is, as plain numbers, for the drawing module. */
-    pose() {
-      const p = this.parts, P = PARTS;
-      const pt = (b, x, y) => { const q = b.getWorldPoint(V(x, y)); return { x: q.x, y: q.y }; };
-      const h = p.head.getPosition(), side = s => ({
-        shoulder: pt(p['upperArm' + s], 0, P.upperArm.hh), elbow: pt(p['foreArm' + s], 0, P.foreArm.hh), hand: pt(p['foreArm' + s], 0, -P.foreArm.hh),
-        hip: pt(p['thigh' + s], 0, P.thigh.hh), knee: pt(p['shin' + s], 0, P.shin.hh), ankle: pt(p['shin' + s], 0, -P.shin.hh),
-        foot: { x: p['foot' + s].getPosition().x, y: p['foot' + s].getPosition().y, angle: p['foot' + s].getAngle() },
-      });
-      return {
-        head: { x: h.x, y: h.y, r: P.head.r, angle: p.head.getAngle() },
-        neck: pt(p.torso, 0, P.torso.hh), hip: pt(p.torso, 0, -P.torso.hh), torsoAngle: p.torso.getAngle(),
-        left: side('L'), right: side('R'),
-      };
-    }
+    /* Position and angle of every part, for the drawing module. */
+    pose() { const o = {}; for (const n in this.parts) { const b = this.parts[n], p = b.getPosition(); o[n] = { x: p.x, y: p.y, angle: b.getAngle() }; } return o; }
 
     /* Everything other modules may know about the body, as plain numbers. */
     sense() {
-      const t = this.parts.torso, hip = t.getWorldPoint(V(0, -PARTS.torso.hh)), v = t.getLinearVelocity();
-      const foot = n => {
-        const b = this.parts[n];
-        return { x: b.getPosition().x, height: this._sole(n), down: this.touching[n] > 0 };
+      const pelvis = this.parts.pelvis, torso = this.parts.torso, hip = pelvis.getPosition(), v = torso.getLinearVelocity();
+      // How fast the point of a shoe that is touching the floor skids along it (a foot that rolls does not skid).
+      const skid = (b, x, y, r) => { const p = b.getWorldPoint(V(x * PX, y * PX)); return Math.abs(b.getLinearVelocityFromWorldPoint(V(p.x, p.y - r * PX)).x); };
+      const foot = s => {
+        const f = this.parts['foot' + s], t = this.parts['toes' + s];
+        const heel = this.touching['heel' + s] > 0, toes = this.touching['toes' + s] > 0, slides = [];
+        if (heel) slides.push(skid(f, -30, -33, 20));
+        if (toes) slides.push(skid(t, 0, 0, 16), skid(t, 41, 0, 16));
+        return { x: f.getPosition().x, height: Math.min(this.lowest('foot' + s), this.lowest('toes' + s)), pitch: f.getAngle(), heel, toes, down: heel || toes, slide: slides.length ? Math.min(...slides) : 0 };
       };
       return {
         time: this.time, hipX: hip.x, hipHeight: hip.y - groundHeight(this.level.ground, hip.x),
-        lean: t.getAngle(), leanSpeed: t.getAngularVelocity(), vx: v.x, vy: v.y,
-        angles: MOTORS.map(m => this.joints[m.name].getJointAngle()),
-        speeds: MOTORS.map(m => this.joints[m.name].getJointSpeed()),
-        feet: [foot('footL'), foot('footR')], crashed: this.crashed,
+        lean: torso.getAngle(), leanSpeed: torso.getAngularVelocity(), tilt: pelvis.getAngle(), vx: v.x, vy: v.y,
+        angles: MOTORS.map(m => this.joints[m.name].getJointAngle()), speeds: MOTORS.map(m => this.joints[m.name].getJointSpeed()),
+        feet: [foot('L'), foot('R')], crashed: this.crashed,
       };
     }
+    /* How far the two halves of the loosest joint have drifted apart, in metres. Used by the checks. */
+    looseness() { let w = 0; for (const n in this.joints) { const j = this.joints[n], a = j.getAnchorA(), b = j.getAnchorB(); w = Math.max(w, Math.hypot(a.x - b.x, a.y - b.y)); } return w; }
   }
 
-  CM.Physics = { STEP, PARTS, MOTORS, LEVELS, Ragdoll, groundHeight };
+  CM.Physics = { STEP, PX, PARTS, JOINTS, LINKS, MOTORS, LEVELS, Ragdoll, groundHeight, sides };
 })(globalThis.CM = globalThis.CM || {});

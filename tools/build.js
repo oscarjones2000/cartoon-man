@@ -1,11 +1,11 @@
-// Glues the page, the physics engine and the game's source files into one index.html.
+// Glues the page, the physics engine, the source files and the trained brain into one index.html.
 const fs = require('fs'), path = require('path'), root = path.join(__dirname, '..');
 const read = f => fs.readFileSync(path.join(root, f), 'utf8');
-const files = ['vendor/planck.min.js', ...['physics', 'brain', 'scoring', 'trial', 'evolution', 'story', 'training', 'memory', 'drawing', 'game'].map(n => `src/${n}.js`)];
-const scripts = files.map(f => {
-  const code = read(f);
-  if (/<\/script/i.test(code)) throw new Error(f + ' contains a closing script tag');
-  return `<!-- ${f} -->\n<script>\n${code}\n${f.startsWith('vendor') ? 'globalThis.CM = { planck: globalThis.planck };\n' : ''}</script>`;
-}).join('\n');
-fs.writeFileSync(path.join(root, 'index.html'), read('src/page.html').replace('<!--SCRIPTS-->', () => scripts));
+// "crew" files are also copied to the background helpers, so they must not touch the page.
+const crew = ['vendor/planck.min.js', ...['physics', 'brain', 'scoring', 'trial', 'evolution', 'story', 'training'].map(n => `src/${n}.js`)];
+const page = ['memory', 'crew', 'drawing', 'game'].map(n => `src/${n}.js`);
+const safe = (code, f) => { if (/<\/script/i.test(code)) throw new Error(f + ' contains a closing script tag'); return code; };
+let scripts = [...crew, ...page].map(f => `<!-- ${f} -->\n<script${crew.includes(f) ? ' data-crew' : ''}>\n${safe(read(f), f)}\n${f.startsWith('vendor') ? 'globalThis.CM = { planck: globalThis.planck };\n' : ''}</script>`);
+if (fs.existsSync(path.join(root, 'trained-dummy.json'))) scripts.unshift(`<script type="application/json" id="trained-data">${safe(read('trained-dummy.json'), 'trained-dummy.json')}</script>`);
+fs.writeFileSync(path.join(root, 'index.html'), read('src/page.html').replace('<!--SCRIPTS-->', () => scripts.join('\n')));
 console.log('Built index.html,', Math.round(fs.statSync(path.join(root, 'index.html')).size / 1024), 'KB');

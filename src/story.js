@@ -23,9 +23,9 @@
     return { steps: middle('steps'), distance: middle('distance'), ending, times: count[ending], runs: runs.length };
   }
 
-  function describe(generation, a) {
-    const start = `Gen ${generation}: `;
-    if (!a) return start + 'fifty random brains having a go. No idea what legs are for';
+  function describe(generation, a, help) {
+    const start = `Gen ${generation}: ` + (help > 0 ? `learning on the harness (${Math.max(1, Math.round(help * 100))}% support). Without it, he ` : ''), harness = help > 0;
+    if (!a) return `Gen ${generation}: fifty random brains having a go, steadied by the harness`;
     const usually = a.times === a.runs ? '' : a.times * 2 > a.runs ? 'usually ' : 'often ', ends = usually + ENDINGS[a.ending][0], far = a.distance.toFixed(0) + ' metres';
     if (a.ending === 'finished') return start + `${usually}walks for his whole turn without falling, about ${far} in ${steps(a.steps)}`;
     if (a.steps === 0) return start + `can't manage a single step yet, and ${ends}`;
