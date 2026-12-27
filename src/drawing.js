@@ -59,7 +59,7 @@
   /* The training harness: a cable from the ceiling to his back. Paler as it helps less. */
   function drawHarness(g, pose, help, top) {
     const t = pose.torso, x = t.x - 163 * PX * Math.sin(t.angle), y = t.y + 163 * PX * Math.cos(t.angle);
-    g.save(); g.globalAlpha *= 0.3 + 0.7 * help; g.strokeStyle = ORANGE; g.lineWidth = 0.014; g.lineCap = 'round';
+    g.save(); g.globalAlpha *= 0.35 + 0.65 * help; g.strokeStyle = ORANGE; g.lineWidth = 0.01 + 0.022 * help; g.lineCap = 'round';
     g.beginPath(); g.moveTo(x, y); g.lineTo(x + 0.12, top); g.stroke();
     g.fillStyle = ORANGE; g.beginPath(); g.arc(x, y, 0.035, 0, TAU); g.fill(); g.restore();
   }
@@ -111,7 +111,7 @@
 
       g.save(); g.translate(w / 2 - camX * scale, floor); g.scale(scale, -scale);
       g.beginPath(); g.moveTo(pts[0][0], -9); for (const p of pts) g.lineTo(p[0], p[1]); g.lineTo(pts[pts.length - 1][0], -9); g.closePath(); g.fillStyle = FLOOR; g.fill();
-      if (ghosts) for (const t of trials) if (t !== lead && t.sense.hipX > a - 1 && t.sense.hipX < b + 1) { g.globalAlpha = t.done ? 0.02 : 0.05; drawGhost(g, t.body.pose()); }
+      if (ghosts) for (const t of trials) if (t !== lead && t.sense.hipX > a - 1 && t.sense.hipX < b + 1) { g.globalAlpha = t.done ? 0.07 : 0.17; drawGhost(g, t.body.pose()); }
       g.globalAlpha = 1;
       if (lead) { const pose = lead.body.pose(); if (lead.body.help > 0 && !lead.body.limp) drawHarness(g, pose, lead.body.help, floor / scale); drawDummy(g, pose); }
       // the floor line sits just below floor level, so shoes rest on top of it

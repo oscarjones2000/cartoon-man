@@ -8,21 +8,24 @@
     maxSeconds: 12,
     stallSeconds: 2.0,        // turn ends if he goes this long without a real step forward
     slideAllowance: 0.4,      // metres he may travel past his last real step before ground stops counting
-    topSpeed: 1.4,            // metres a second: a brisk walk. Going faster earns nothing extra
     fallLean: 1.0, minHipHeight: 0.55, // leaning or sinking further than this is a fall
     minAirTime: 0.1, minLift: 0.015, minStride: 0.15, maxStride: 0.8, // what counts as a real step
     points: { stepMetre: 10, metre: 2, uprightSecond: 0.3, nextStep: 4 }, // nextStep: part credit for a step he has started but not finished
-    // How a step's points are made up. A plain step earns the first part; walking like a person earns the rest.
-    step: { plain: 0.4, bendsKnee: 0.15, heelFirst: 0.2, toePush: 0.12, armsOpposite: 0.13 },
-    // Bad habits shrink the points already earned. Giving up early never pays.
-    // Beginners on the full harness are let off most of this; standards rise as the harness loosens.
-    beginnersLetOff: 0.8,
-    keep: { jerk: 0.6, effort: 0.006, flight: 4, slide: 3, fall: 0.6 },
+    fall: 0.6,                // falling over, or standing still, keeps this much of the score
+    hop: 1, skid: 1,          // mild, fixed marks off for leaping and for skating on his feet
+    beginnersLetOff: 0.8,     // on the full harness he is let off most of the marks off; standards rise as it loosens
   };
+  /* COACH — the sliders on the page, each 0 (don't care) to 1 (care a lot). The basic goal, "move forward, don't fall",
+     always counts. These only shade it. Knees, arms and heels start at 0: nobody asks him to be neat unless you do. */
+  const COACH = { speed: 0.5, upright: 0.3, knees: 0, arms: 0, heels: 0, energy: 0.1 };
+  const FEATURES = { bendsKnee: 'knees', armsOpposite: 'arms', heelFirst: 'heels' }; // which slider rewards which habit
+  const EXTRA = 1.5; // a slider at full makes a step done that way worth this much more
+  const topSpeed = c => 0.6 + 1.4 * c.speed; // metres a second that still earn points
   const share = (v, none, full) => Math.max(0, Math.min(1, (v - none) / (full - none)));
 
   class WalkScorer {
-    constructor(rules = RULES, help = 0) {
+    constructor(rules = RULES, help = 0, coach = COACH) {
+      this.coach = coach; this.topSpeed = topSpeed(coach); this.paid = 0;
       this.r = rules; this.strict = 1 - rules.beginnersLetOff * help;
       this.finished = false; this.fell = false; this.reason = ''; this.ending = '';
       this.startX = null; this.time = 0; this.distance = 0; this.stepped = 0; this.steps = 0; this.earned = 0;
@@ -47,8 +50,8 @@
 
       // Ground only counts up to his front foot (no diving), up to walking speed, and only near his last real step (no shuffling).
       const front = Math.max(s.feet[0].x, s.feet[1].x);
-      const reach = Math.min(s.hipX, front) - this.startX, counted = Math.min(reach, r.topSpeed * s.time);
-      this.distance = Math.max(this.distance, Math.min(counted, this.stepped + r.slideAllowance));
+      const reach = Math.min(s.hipX, front) - this.startX, pay = this.topSpeed * s.time;
+      this.distance = Math.max(this.distance, Math.min(reach, this.stepped + r.slideAllowance));
 
       for (let i = 0; i < 2; i++) {
         const f = s.feet[i], g = this.leg[i], side = 'LR'[i];
@@ -73,15 +76,17 @@
                 toePush: g.push,
                 armsOpposite: share(swing, 0.03, 0.5) * (1 - share(middle, 0.1, 0.6)),
               };
-              let worth = r.step.plain;
+              // While training, "nearly heel first" earns part marks, so there is a slope to climb. The reported figure stays strict.
+              const marks = Object.assign({}, now, { heelFirst: Math.max(now.heelFirst, 0.7 * share(f.pitch, -0.25, 0.2)) });
+              let worth = 1;
               for (const k in now) { // no limping: most of the credit goes to what BOTH legs do
                 this.style[k] += now[k]; this.bySide[k][i] += now[k];
-                worth += r.step[k] * (0.3 * now[k] + 0.7 * Math.min(now[k], this.last[1 - i][k] || 0));
+                if (FEATURES[k]) worth += EXTRA * this.coach[FEATURES[k]] * (0.3 * marks[k] + 0.7 * Math.min(marks[k], this.last[1 - i][k] || 0));
               }
-              this.last[i] = now; this.sideSteps[i]++;
-              const gain = Math.max(0, Math.min(counted - this.stepped, r.maxStride));
+              this.last[i] = marks; this.sideSteps[i]++;
+              const gain = Math.max(0, Math.min(reach - this.stepped, r.maxStride)), paid = Math.max(0, Math.min(gain, pay - this.paid));
               if (gain > 0.05) this.progressAt = s.time;
-              this.lastFoot = i; this.trying = 0; this.steps++; this.stepped += gain; this.earned += gain * worth;
+              this.lastFoot = i; this.trying = 0; this.steps++; this.stepped += gain; this.paid += paid; this.earned += paid * worth;
             }
           }
           g.toesOnly = f.toes && !f.heel;
@@ -104,24 +109,24 @@
     }
 
     result() {
-      const p = this.r.points, k = this.r.keep, secs = Math.max(0.1, this.time);
-      const earned = { steps: p.stepMetre * this.earned, distance: p.metre * this.distance, upright: p.uprightSecond * this.upright, nextStep: p.nextStep * this.trying };
+      const p = this.r.points, k = this.r, c = this.coach, secs = Math.max(0.1, this.time);
+      const earned = { steps: p.stepMetre * this.earned, distance: p.metre * Math.min(this.distance, this.topSpeed * this.time), upright: p.uprightSecond * this.upright, nextStep: p.nextStep * this.trying };
       const kept = {
-        smooth: 1 / (1 + k.jerk * this.jerk / Math.max(1, this.ticks) * 10), // jerky commands
-        calm: 1 / (1 + k.effort * this.effort / secs),                 // thrashing about
-        grounded: 1 / (1 + k.flight * this.flight / secs),             // hopping or leaping
-        gripped: 1 / (1 + k.slide * this.slid / secs),                 // feet skating on the floor
-        posture: Math.max(0.1, Math.min(1, this.upright / secs)),      // stooping
-        tall: Math.max(0.2, Math.min(1, this.tall / secs)),            // creeping along in a crouch
+        smooth: 1 / (1 + 1.2 * c.energy * this.jerk / Math.max(1, this.ticks) * 10), // jerky commands
+        calm: 1 / (1 + 0.03 * c.energy * this.effort / secs),                 // thrashing about
+        grounded: 1 / (1 + k.hop * this.flight / secs),             // hopping or leaping
+        gripped: 1 / (1 + k.skid * this.slid / secs),                 // feet skating on the floor
+        posture: 1 - c.upright * (1 - Math.max(0.1, Math.min(1, this.upright / secs))),      // stooping
+        tall: 1 - c.upright * (1 - Math.max(0.2, Math.min(1, this.tall / secs))),            // creeping along in a crouch
         standing: this.ending === 'finished' ? 1 : k.fall,              // falling over, or giving up and standing still
       };
       let score = 0; for (const n in earned) score += earned[n];
       for (const n in kept) score *= n === 'standing' ? kept[n] : 1 - (1 - kept[n]) * this.strict;
       const style = {}; for (const n in this.style) style[n] = this.steps ? this.style[n] / this.steps : 0;
       const bySide = {}; for (const n in this.bySide) bySide[n] = this.bySide[n].map((v, i) => (this.sideSteps[i] ? v / this.sideSteps[i] : 0));
-      return { score, bySide, parts: Object.assign({}, earned, kept), style, distance: this.distance, walked: this.stepped, steps: this.steps, time: this.time, fell: this.fell, slid: this.slid, reason: this.reason, ending: this.ending };
+      return { score, bySide, parts: Object.assign({}, earned, kept), style, distance: this.distance, walked: this.stepped, steps: this.steps, time: this.time, fell: this.fell, slid: this.slid, flight: this.flight, posture: this.upright / secs, effort: this.effort / secs, reason: this.reason, ending: this.ending };
     }
   }
 
-  CM.Scoring = { RULES, WalkScorer };
+  CM.Scoring = { RULES, COACH, WalkScorer };
 })(globalThis.CM);

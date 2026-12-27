@@ -9,17 +9,18 @@
   let training, crowd, lead; // crowd = the attempts on screen
   let view = 'crowd';        // 'crowd', 'best' (your best so far), 'trained' (built in) or 'story'
   let solo = null, soloRest = 0, race = null, raceRest = 0;
-  let paused = false, fast = false, crew = null, busy = false, saveFailed = false, savedAt = 0;
+  let paused = false, fast = true, shownFinds = -1, crew = null, busy = false, saveFailed = false, savedAt = 0;
   let owed = 0, hoverX = null, resetArmed = 0, noteUntil = 0;
 
   function begin(saved) {
-    training = new CM.Training(newSeed(), challenge);
-    if (saved) training.restore(saved);
-    solo = race = null; setView('crowd'); gather();
+    const coach = training && training.coach; training = new CM.Training(newSeed(), challenge);
+    if (saved) training.restore(saved); else if (coach) training.coach = Object.assign({}, coach);
+    solo = race = null; setView('crowd'); gather(); showCoach(); shownFinds = -1;
+    if (fast && !paused) practise();
   }
   function gather() { // put the current generation on screen
     const jobs = training.jobs();
-    crowd = { generation: training.generation, training, trials: jobs.map(j => new CM.Trial(j.genes, j.seed, challenge, j.help)) };
+    crowd = { generation: training.generation, training, trials: jobs.map(j => new CM.Trial(j.genes, j.seed, challenge, j.help, false, j.coach)) };
     lead = crowd.trials[0];
   }
   function progressed() { if (performance.now() - savedAt > 2000) autosave(); }
@@ -104,7 +105,7 @@
     if (view === 'best') return `Your best walker so far, from generation ${solo.of.generation}, without the harness.`;
     if (view === 'story') return '';
     const h = lead.body.help;
-    return `Learning to walk: generation ${crowd.generation}. ` + (h > 0 ? `The harness is steadying him (${percent(h)}).` : 'No harness, all his own work.');
+    return `On screen: generation ${crowd.generation}, following No. ${crowd.trials.indexOf(lead) + 1} of 50. ` + (h > 0 ? `The orange cable is the harness, holding him ${percent(h)}.` : 'No harness, all his own work.');
   }
   function draw(dt) {
     const star = view === 'crowd' ? lead : view === 'story' ? race[race.length - 1].trial : solo;
@@ -114,6 +115,7 @@
     const { best, story, history, generation } = training;
     $('watch').disabled = $('save').disabled = !best; $('life').disabled = !story.length;
     if (resetArmed && performance.now() > resetArmed) { resetArmed = 0; $('reset').textContent = 'Start from 0'; }
+    news();
     if ($('data').hidden) return;
     const text = CM.Story.describe(generation, best && best.ability, training.help); if ($('status').textContent !== text) $('status').textContent = text;
     D.drawBrain($('brain'), star.brain);
@@ -122,25 +124,46 @@
     if (hit) { const p = hit.point; tip.textContent = `Generation ${p.generation}: best ${p.best.toFixed(1)} m, average ${p.average.toFixed(1)} m` + (p.help > 0 ? `, harness ${percent(p.help)}` : ''); tip.style.left = Math.min(Math.max(hit.x, 88), $('graph').clientWidth - 88) + 'px'; }
   }
 
+  /* ---------- What is happening ---------- */
+  const put = (id, text) => { if ($(id).textContent !== text) $(id).textContent = text; };
+  function news() {
+    const { history, generation, help, finds } = training, last = history[history.length - 1];
+    put('gen', `Generation ${generation}`);
+    put('latest', last ? `Best of the last 50: No. ${last.who || '?'} went ${last.best.toFixed(1)} m` + (last.ending ? `, then ${CM.Story.ENDINGS[last.ending][1]}` : '') + `. Furthest ever: ${training.record.toFixed(1)} m.` : 'Fifty random brains are having their first go.');
+    $('gauge').style.width = help * 100 + '%'; put('held', help > 0 ? `Harness ${percent(help)}` : 'Harness gone. All his own work');
+    if (shownFinds === finds.length) return; shownFinds = finds.length;
+    $('finds').replaceChildren(...finds.slice(-6).reverse().map(f => { const li = document.createElement('li'), b = document.createElement('b'); b.textContent = `Gen ${f.generation} `; li.append(b, f.text); return li; }));
+  }
+
+  /* ---------- Coaching ---------- */
+  const SLIDERS = Object.keys(CM.Scoring.COACH);
+  function showCoach() { for (const k of SLIDERS) $('c-' + k).value = Math.round(training.coach[k] * 100); }
+  for (const k of SLIDERS) $('c-' + k).onchange = () => {
+    training.setCoach({ [k]: $('c-' + k).value / 100 });
+    training.finds.push({ generation: training.generation, text: `You set "${$('c-' + k).labels[0].textContent.toLowerCase()}" to ${$('c-' + k).value}%` });
+  };
+  $('coach').onclick = () => { const open = $('sliders').hidden; $('sliders').hidden = !open; press('coach', open); if (open) showData(false); };
+
   /* ---------- Buttons ---------- */
   const press = (id, on) => $(id).setAttribute('aria-pressed', String(on));
   function say(text, bad) { $('message').textContent = text; $('message').className = bad ? 'bad' : ''; noteUntil = performance.now() + (bad ? 12000 : 6000); }
   function setView(next) {
     view = next; owed = 0; noteUntil = 0;
     press('watch', view === 'best'); press('trained', view === 'trained'); press('life', view === 'story');
-    $('lab').classList.toggle('story', view === 'story');
+    $('lab').classList.toggle('story', view === 'story'); $('unlife').hidden = view !== 'story';
     if (view === 'best' || view === 'trained') startSolo();
     if (view === 'story') startRace();
   }
   const toggle = name => () => setView(view === name ? 'crowd' : name);
-  $('watch').onclick = toggle('best'); $('trained').onclick = toggle('trained'); $('life').onclick = toggle('story');
+  $('watch').onclick = toggle('best'); $('trained').onclick = toggle('trained'); $('life').onclick = () => { showData(false); setView('story'); }; $('unlife').onclick = () => setView('crowd');
   $('trained').hidden = !builtIn;
   $('pause').onclick = () => { paused = !paused; $('pause').textContent = paused ? 'Play' : 'Pause'; press('pause', paused); if (fast && !paused) practise(); };
-  $('fast').onclick = () => { fast = !fast; press('fast', fast); if (fast) { say('Practising in the background as fast as your computer can. You are seeing one generation in every few.'); if (!paused) practise(); } };
-  $('toggle').onclick = () => { const open = $('data').hidden; $('data').hidden = !open; $('toggle').setAttribute('aria-expanded', String(open)); };
+  $('fast').onclick = () => { fast = !fast; press('fast', fast); if (fast) { say('Practising out of sight as fast as your computer can. The screen shows one generation in every few.'); if (!paused) practise(); } };
+  function showData(open) { $('data').hidden = !open; if (open) { $('sliders').hidden = true; press('coach', false); } $('toggle').setAttribute('aria-expanded', String(open)); }
+  $('toggle').onclick = () => showData($('data').hidden);
   $('reset').onclick = () => {
     if (!resetArmed) { resetArmed = performance.now() + 4000; $('reset').textContent = 'Forget it all?'; return say('Press again to wipe everything he has learned. Save to a file first if you want to keep it.'); }
-    resetArmed = 0; $('reset').textContent = 'Start from 0'; CM.Memory.forget(); begin(); say('Wiped. He is a complete beginner again.');
+    resetArmed = 0; $('reset').textContent = 'Start from 0'; CM.Memory.forget(); $('carry').hidden = true; begin(); say('Wiped. He is a complete beginner again.');
   };
   $('save').onclick = () => {
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([CM.Memory.pack(training)], { type: 'application/json' }));
@@ -157,9 +180,13 @@
   $('graph').onpointermove = e => { hoverX = e.offsetX; };
   $('graph').onpointerleave = () => { hoverX = null; };
 
-  const last = CM.Memory.recall(); // pick up where he left off last time, if there was a last time
-  begin(last);
-  if (last) say(`Welcome back. He remembers everything up to generation ${last.reached - 1}.`);
+  const earlier = CM.Memory.setAside(); // every visit starts from zero; last time's learner is one click away
+  if (matchMedia('(max-width: 900px)').matches) { $('sliders').hidden = true; press('coach', false); }
+  begin();
+  if (earlier) {
+    $('carry').hidden = false; $('carry').textContent = `Carry on from generation ${earlier.reached}`;
+    $('carry').onclick = () => { $('carry').hidden = true; begin(earlier); autosave(); say(`Welcome back. He remembers everything up to generation ${earlier.reached - 1}.`); };
+  }
   for (const [target, event] of [[window, 'pagehide'], [document, 'visibilitychange']]) target.addEventListener(event, () => { if (event === 'pagehide' || document.hidden) autosave(); });
   requestAnimationFrame(frame);
   CM.debug = { state: () => ({ training, crowd, solo, race, view, paused, fast, busy, crew }) };

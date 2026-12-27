@@ -5,6 +5,7 @@
   const pl = CM.planck, V = (x, y) => new pl.Vec2(x, y);
   const STEP = 1 / 120;
   pl.Settings.linearSlop = 0.002; // how much touching things may overlap: 2 mm
+  pl.Settings.baumgarte = 0.4;    // push overlapping things apart briskly
   const SKIN = 2 * pl.Settings.linearSlop; // Box2D gives flat shapes a thin invisible skin; allowed for below
 
   /* ---------- The body, measured from the reference picture ----------
@@ -70,13 +71,34 @@
     return [p(x1, y1, r1, base - open), p(x2, y2, r2, base - open), p(x2, y2, r2, base + open), p(x1, y1, r1, base + open)];
   }
 
+  const MASS = {}; // weight and balance of each part, worked out once and reused
+  function addShapes(b, kind, spec) {
+    const def = { density: 1, friction: kind === 'foot' || kind === 'toes' ? 1 : 0.5, filterGroupIndex: -1 };
+    for (const c of spec.shape) {
+      b.createFixture(new pl.Circle(V(c[0], c[1]), c[2]), def).setUserData(kind === 'foot' ? 'heel' : kind);
+      b.createFixture(new pl.Circle(V(c[3], c[4]), c[5]), def).setUserData(kind === 'foot' ? 'toes' : kind);
+      const inner = sides([c[0], c[1], c[2] - SKIN, c[3], c[4], c[5] - SKIN]);
+      b.createFixture(new pl.Polygon(inner.map(q => V(q[0], q[1]))), def).setUserData(kind);
+    }
+  }
+  function massOf(world, kind) {
+    if (!MASS[kind]) {
+      const b = world.createDynamicBody(), m = { mass: 0, center: V(0, 0), I: 0 }, kg = PARTS[kind].kg;
+      addShapes(b, kind, PARTS[kind]); b.getMassData(m); world.destroyBody(b);
+      MASS[kind] = { mass: kg, center: { x: m.center.x, y: m.center.y }, I: m.I * kg / m.mass };
+    }
+    const m = MASS[kind]; return { mass: m.mass, center: V(m.center.x, m.center.y), I: m.I };
+  }
+
   class Ragdoll {
-    /* opts.level: a LEVELS entry. opts.rand: random source for the slightly wobbly starting pose. */
+    /* opts.unseen: true for practice nobody is watching. Only the shoes then get solid shapes, because if anything else
+       reaches the floor he has fallen and the attempt is over. Weights and joints are identical, but it runs faster.
+       opts.level: a LEVELS entry. opts.rand: random source for the slightly wobbly starting pose. */
     constructor(opts = {}) {
       this.level = opts.level || LEVELS.flat;
       const rand = opts.rand || (() => 0.5), wob = a => (rand() * 2 - 1) * a;
       const world = this.world = new pl.World({ gravity: V(0, -9.81), continuousPhysics: false });
-      this.time = 0; this.help = opts.help || 0; this.parts = {}; this.joints = {}; this.limp = false;
+      this.time = 0; this.unseen = !!opts.unseen; this.help = opts.help || 0; this.parts = {}; this.joints = {}; this.limp = false;
       this.targets = MOTORS.map(m => m.rest);
       this.touching = { heelL: 0, heelR: 0, toesL: 0, toesR: 0 };
       this.crashed = null; // first part other than a foot to hit the floor
@@ -99,15 +121,8 @@
       for (const name in place) {
         const kind = name.replace(/[LR]$/, ''), spec = PARTS[kind];
         const b = world.createDynamicBody({ position: V(place[name][0], place[name][1]), angle: angle[name], angularDamping: 0.02 });
-        const def = { density: 1, friction: kind === 'foot' || kind === 'toes' ? 1 : 0.5, filterGroupIndex: -1 };
-        for (const c of spec.shape) {
-          b.createFixture(new pl.Circle(V(c[0], c[1]), c[2]), def).setUserData(kind === 'foot' ? 'heel' : kind);
-          b.createFixture(new pl.Circle(V(c[3], c[4]), c[5]), def).setUserData(kind === 'foot' ? 'toes' : kind);
-          const inner = sides([c[0], c[1], c[2] - SKIN, c[3], c[4], c[5] - SKIN]);
-          b.createFixture(new pl.Polygon(inner.map(q => V(q[0], q[1]))), def).setUserData(kind);
-        }
-        const m = { mass: 0, center: V(0, 0), I: 0 }; b.getMassData(m);
-        b.setMassData({ mass: spec.kg, center: m.center, I: m.I * spec.kg / m.mass });
+        if (!opts.unseen || kind === 'foot' || kind === 'toes') addShapes(b, kind, spec);
+        b.setMassData(massOf(world, kind));
         b.setUserData(name); this.parts[name] = b;
       }
       for (const l of LINKS) {
@@ -168,7 +183,7 @@
         for (let i = 0; i < MOTORS.length; i++) drive(this.joints[MOTORS[i].name], this.targets[i], STIFFNESS);
         for (const l of LINKS) if (!l.motor) drive(this.joints[l.name], l.rest, 8);
       }
-      this.world.step(STEP, 8, 3);
+      this.world.step(STEP, 30, 10); // many careful passes, so that shoes do not sink into the floor
       this.time += STEP;
     }
 
@@ -177,6 +192,7 @@
 
     /* Everything other modules may know about the body, as plain numbers. */
     sense() {
+      if (this.unseen && !this.crashed) for (const n in this.parts) if (!/^(foot|toes)/.test(n) && this.lowest(n) < 0.004) { this.crashed = n; break; }
       const pelvis = this.parts.pelvis, torso = this.parts.torso, hip = pelvis.getPosition(), v = torso.getLinearVelocity();
       // How fast the point of a shoe that is touching the floor skids along it (a foot that rolls does not skid).
       const skid = (b, x, y, r) => { const p = b.getWorldPoint(V(x * PX, y * PX)); return Math.abs(b.getLinearVelocityFromWorldPoint(V(p.x, p.y - r * PX)).x); };

@@ -33,5 +33,27 @@
     return start + `can manage ${steps(a.steps)}, then ${ends}`;
   }
 
-  CM.Story = { isMilestone, abilityFrom, describe, ENDINGS };
+  /* Things worth shouting about the first time they happen. */
+  const FIRSTS = [
+    ['step1', r => r.steps >= 1, 'First step'], ['step3', r => r.steps >= 3, 'First three steps in a row'], ['step6', r => r.steps >= 6, 'First six steps in a row'],
+    ['m2', r => r.distance >= 2, 'First 2 metres'], ['m5', r => r.distance >= 5, 'First 5 metres'], ['m10', r => r.distance >= 10, 'First 10 metres'], ['m15', r => r.distance >= 15, 'First 15 metres'],
+    ['whole', r => r.ending === 'finished' && r.steps >= 5, 'First to walk for a whole turn without falling'],
+  ];
+  function discoveries(seen, generation, results, help, tested) {
+    const out = [], kind = help > 0 ? 'held ' : 'free ';
+    for (const [key, test, text] of FIRSTS) {
+      const i = results.findIndex(test); if (i < 0 || seen[kind + key]) continue;
+      seen[kind + key] = true; out.push({ generation, key: kind + key, text: text + (help > 0 ? ', on the harness' : ' with no harness') + (tested ? '' : ` (No. ${i + 1})`) });
+    }
+    return out;
+  }
+  function loosened(seen, generation, help) {
+    for (const [key, below, text] of [['gone', 1e-9, 'Harness taken away completely'], ['quarter', 0.25, 'Harness down to a quarter'], ['half', 0.5, 'Harness down to half'], ['loose', 1, 'Harness starts to loosen']]) {
+      if (help >= below || seen[key]) continue;
+      seen[key] = true; return [{ generation, key, text }];
+    }
+    return [];
+  }
+
+  CM.Story = { discoveries, loosened, isMilestone, abilityFrom, describe, ENDINGS };
 })(globalThis.CM);

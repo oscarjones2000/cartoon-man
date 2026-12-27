@@ -6,8 +6,8 @@
   /* CHALLENGES — a place to stand plus a way of keeping score. Add "stairs" or "kick the ball" here. */
   const endless = Object.assign({}, CM.Scoring.RULES, { maxSeconds: 250 });
   const CHALLENGES = {
-    stroll: { level: CM.Physics.LEVELS.flat, scorer: help => new CM.Scoring.WalkScorer(endless, help) }, // for watching: no 12-second bell
-    walk: { level: CM.Physics.LEVELS.flat, scorer: help => new CM.Scoring.WalkScorer(undefined, help) },
+    stroll: { level: CM.Physics.LEVELS.flat, scorer: (help, coach) => new CM.Scoring.WalkScorer(endless, help, coach) }, // for watching: no 12-second bell
+    walk: { level: CM.Physics.LEVELS.flat, scorer: (help, coach) => new CM.Scoring.WalkScorer(undefined, help, coach) },
   };
 
   function randomiser(seed) { // repeatable random numbers
@@ -21,10 +21,10 @@
   }
 
   class Trial {
-    constructor(genes, seed, challenge = CHALLENGES.walk, help = 0) {
-      this.body = new CM.Physics.Ragdoll({ level: challenge.level, push: challenge.push, help, rand: randomiser(seed) });
+    constructor(genes, seed, challenge = CHALLENGES.walk, help = 0, unseen = false, coach) {
+      this.body = new CM.Physics.Ragdoll({ level: challenge.level, push: challenge.push, help, unseen, rand: randomiser(seed) });
       this.brain = new CM.Brain(genes);
-      this.scorer = challenge.scorer(help);
+      this.scorer = challenge.scorer(help, coach);
       this.sense = this.body.sense();
       this.tick = 0;
     }

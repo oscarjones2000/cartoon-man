@@ -2,10 +2,13 @@
 
 **To open:** download `index.html` and double-click it. Nothing to install, and no internet needed.
 
-This is stage 1 (body, look and walking) of an open test lab. It is still being worked on.
+He starts from nothing every time you open it, and you watch fifty beginners at once try, fall and improve.
+The sliders under **Coach him** change what earns points, and he adapts while you watch.
+Last time's learner is kept: press **Carry on** to bring him back. This is still being worked on.
 
 - **To go back to the cartoon man:** open `versions/1-cartoon-man/index.html`. That folder is a complete copy and is left alone.
-- **Trained walkers** are kept in `brains`. `walker-1.json` is the one built into the lab.
+- **Trained walkers** are kept in `brains`. `walker-1.json` learned on an earlier, softer
+  floor. The floor has since been made firmer and he falls more often on it, so he is not built into the lab for now.
 
 ## How he learns
 
@@ -14,7 +17,7 @@ changes. Nothing tells him how to walk, and his left and right sides share nothi
 
 **The harness.** Beginners learn on a harness, like a toddler on walking reins. It keeps his chest upright and draws him
 forward, but never moves his arms or legs. It loosens as he improves until it is gone. The best walker is always chosen
-by runs without it, and the trained dummy never uses it.
+by runs without it.
 
 ## Where everything lives
 
