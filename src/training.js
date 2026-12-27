@@ -21,7 +21,7 @@
       this.world = Object.assign({}, CM.Physics.WORLD); // the lab's gravity and grip: everyone practises in the same lab
       this.peak = {}; this.keep = {}; this.habits = {}; this.was = {}; // how much he does each thing on the sliders
       // THE COURSE: everything you have put in the lab, plus your shoves. All fifty face all of it, together, every time.
-      this.items = []; this.shove = null; this.coped = undefined; this.hopeless = 0; this.rev = 0; // rev counts changes to the course
+      this.items = []; this.shove = null; this.fixed = true; this.coped = undefined; this.hopeless = 0; this.rev = 0; // rev counts changes to the course
       this.familyBegan = 1;
       this.seed = this.newSeed();
     }
@@ -64,13 +64,18 @@
     /* Things start small and grow to full size as the crowd copes. Beginners first learn to walk without the harness. */
     course() { return this.help > 0 || (!this.items.length && !this.shove) ? null : { items: this.items.map(i => Object.assign({}, i)), shove: this.shove && Object.assign({}, this.shove) }; }
     _changed() { this.rev++; this.rejudge = true; this.hopeless = 0; this.coped = undefined; }
-    addItem(kind) {
-      if (this.items.length >= MOST_ITEMS) return null;
-      let x = kind === 'ramp' ? 2.8 : 2; while (this.items.some(i => Math.abs(i.x - x) < (kind === 'ramp' || i.kind === 'ramp' ? 1.9 : 1.4))) x += 0.2; // the first clear spot
-      const item = { id: this.items.reduce((a, i) => Math.max(a, i.id), 0) + 1, kind, v: this.items.filter(i => i.kind === kind).length % 2, x: Math.round(x * 10) / 10, level: 0.1 };
+    room(kind, x, but, size) { // is there space for this kind of object here?
+      const half = (k, s) => (k === 'ramp' ? 0.75 : k === 'box' ? (s || 0.33) / 2 : 0.11), mine = half(kind, size);
+      return x - mine > 0.7 && x < 15 && !this.items.some(i => i.id !== but && Math.abs(i.x - x) < half(i.kind, i.size) + mine);
+    }
+    addItem(kind, x, size) {
+      const item = { id: this.items.reduce((a, i) => Math.max(a, i.id), 0) + 1, kind, v: this.items.filter(i => i.kind === kind).length % 2, x: Math.round(x * 100) / 100, level: 0.1, fixed: this.fixed };
+      if (kind === 'box' && size) item.size = size;
       this.items.push(item); this._changed(); return item;
     }
-    moveItem(id, x) { const i = this.items.find(q => q.id === id); if (i && Math.abs(i.x - x) > 0.02) { i.x = Math.max(1.2, Math.min(15, x)); this._changed(); } }
+    setFixed(on) { this.fixed = on; for (const i of this.items) i.fixed = on; this._changed(); }
+    get full() { return this.items.length >= MOST_ITEMS; }
+    moveItem(id, x) { const i = this.items.find(q => q.id === id); if (i && Math.abs(i.x - x) > 0.02 && this.room(i.kind, x, id, i.size)) { i.x = x; this._changed(); return true; } return false; }
     removeItem(id) { const n = this.items.length; this.items = this.items.filter(i => i.id !== id); if (this.items.length !== n) this._changed(); }
     shoved(size) { // size in newton-seconds, plus or minus for right or left
       const s = this.shove || { left: 0, right: 0, level: 0.1 }, side = size > 0 ? 'right' : 'left', was = s.left + s.right, n = Math.min(200, Math.abs(size));
@@ -127,12 +132,12 @@
     save() {
       const b = this.best;
       return {
-        generation: b.generation, score: b.score, distance: b.distance, reached: this.generation, record: this.record, help: this.help, familyBegan: this.familyBegan, history: this.history, coach: this.coach, world: this.world, items: this.items, shove: this.shove, finds: this.finds, genes: Array.from(b.genes),
+        generation: b.generation, score: b.score, distance: b.distance, reached: this.generation, record: this.record, help: this.help, familyBegan: this.familyBegan, history: this.history, coach: this.coach, world: this.world, items: this.items, shove: this.shove, fixed: this.fixed, finds: this.finds, genes: Array.from(b.genes),
         ability: b.ability, family: this.evo.save(), story: this.story.map(c => Object.assign({}, c, { genes: Array.from(c.genes) })),
       };
     }
     restore(d) {
-      this.items = (d.items || []).map(i => Object.assign({}, i)); this.shove = d.shove ? Object.assign({}, d.shove) : null;
+      this.fixed = d.fixed !== false; this.items = (d.items || []).map(i => Object.assign({}, i)); this.shove = d.shove ? Object.assign({}, d.shove) : null;
       if (d.world) this.world = Object.assign({}, d.world);
       if (d.family) this.evo.resume(d.family, d.reached); else this.evo.startFrom(d.genes, d.reached);
       this.best = { genes: Float64Array.from(d.genes), score: d.score, distance: d.distance, generation: d.generation, ability: d.ability || CM.Story.abilityFrom(this.recheck(d.genes).map(j => run(j, this.challenge))) };

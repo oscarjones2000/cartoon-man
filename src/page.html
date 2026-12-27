@@ -33,7 +33,8 @@
   .key { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin: 0 3px 0 6px; }
   #tip { position: absolute; top: -8px; transform: translateX(-50%); width: 176px; text-align: center; background: var(--ink); color: #fff; font-size: 12.5px; padding: 5px 8px; border-radius: 8px; pointer-events: none; }
   /* The tools have a strip of their own below the lab, so they never cover the floor. */
-  .tools { display: flex; justify-content: center; gap: 4px; padding: 7px 6px max(7px, env(safe-area-inset-bottom)); background: #fff; border-top: 1px solid #a3a8b3; } .tools button { min-height: 42px; padding: 8px 16px; }
+  #sizer { position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; background: #fff; border: 1px solid #a3a8b3; border-radius: 99px; padding: 4px 16px; white-space: nowrap; } #sizer input { width: 150px; margin: 0; } #sizer b { min-width: 46px; }
+  .tools { position: relative; display: flex; justify-content: center; gap: 4px; padding: 7px 6px max(7px, env(safe-area-inset-bottom)); background: #fff; border-top: 1px solid #a3a8b3; } .tools button { min-height: 42px; padding: 8px 16px; }
   .story .over, .story ~ .tools > :not(#unlife) { display: none; } [hidden] { display: none !important; }
   @media (max-width: 620px) { .over { padding: 10px 10px 0; gap: 6px; } h1 { font-size: 20px; } .title p { font-size: 13px; } .bar { font-size: 12.5px; } .bar button { padding: 4px 9px; min-height: 32px; } .tools { gap: 0; font-size: 14px; justify-content: space-around; } .tools button { padding: 8px 9px; } .panel { width: 100%; } }
 </style>
@@ -70,11 +71,12 @@
       <label for="c-heels">Landing on his heels</label><input id="c-heels" type="range" min="0" max="100" step="5"><div class="meter"><div id="m-heels"></div><i id="w-heels" hidden></i></div><p class="now" id="n-heels"></p>
       <label for="c-energy">Saving energy</label><input id="c-energy" type="range" min="0" max="100" step="5"><div class="meter"><div id="m-energy"></div><i id="w-energy" hidden></i></div><p class="now" id="n-energy"></p>
     </section>
-    <section class="panel" id="world" aria-label="The lab" hidden><h2>The lab</h2><p>He has to adapt to gravity and grip too.</p>
+    <section class="panel" id="world" aria-label="The lab" hidden><h2>The lab</h2>
+    <label for="l-pace">Practice speed <span id="v-pace"></span></label><input id="l-pace" type="range" min="0" max="7" step="1"><p id="real" class="now"></p>
     <label for="l-gravity">Gravity <span id="v-gravity"></span></label><input id="l-gravity" type="range" min="10" max="200" step="5">
     <label for="l-grip">Floor grip <span id="v-grip"></span></label><input id="l-grip" type="range" min="5" max="150" step="5">
     <label for="l-slow">Slow motion <span id="v-slow"></span></label><input id="l-slow" type="range" min="0" max="90" step="5">
-    <div class="row"><button id="normal">Back to normal</button><button id="fast" aria-pressed="true">Learn faster</button><button id="trained" hidden>See a trained dummy</button></div>
+    <div class="row"><button id="normal">Back to normal</button><button id="fixed" aria-pressed="true">Objects fixed to floor</button><button id="trained" hidden>See a trained dummy</button></div>
     </section>
     <section class="panel" id="data" aria-label="Data" hidden>
     <p id="status" class="strong"></p>
@@ -91,11 +93,12 @@
   </div>
 </main>
 <nav class="tools" aria-label="Tools">
+  <div id="sizer" hidden><label for="l-size">Box size</label><input id="l-size" type="range" min="5" max="60" step="1" value="20"><b id="v-size"></b></div>
   <button id="t-grab" aria-pressed="true">Grab</button>
   <button id="t-push" aria-pressed="false">Push</button>
-  <button id="t-box">Box</button>
-  <button id="t-ball">Ball</button>
-  <button id="t-ramp">Ramp</button>
+  <button id="t-box" aria-pressed="false">Box</button>
+  <button id="t-ball" aria-pressed="false">Ball</button>
+  <button id="t-ramp" aria-pressed="false">Ramp</button>
   <button id="t-remove" aria-pressed="false">Remove</button>
   <button id="clear" disabled>Clear</button>
   <button id="unlife" hidden>Close life story</button>

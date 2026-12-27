@@ -14,11 +14,11 @@
   const outline = p => (p.kind === 'box' ? corners(p.size / 2) : p.kind === 'ramp' ? wedge(p) : null);
 
   function put(doll, spec) {
-    const w = doll.world, p = Object.assign({}, spec), fixed = p.kind === 'ramp';
+    const w = doll.world, p = Object.assign({}, spec), fixed = p.kind === 'ramp' || p.fixed, firm = p.fixed ? 0.9 : 0; // fixed things are bolted to the floor and good to stand on
     const b = p.body = w.createBody({ type: fixed ? 'static' : 'dynamic', position: V(p.x, p.y), angle: p.angle, angularDamping: 0.3 });
     b.prop = p;
-    if (p.kind === 'ball') b.createFixture(new pl.Circle(V(0, 0), p.r), { density: p.kg / (Math.PI * p.r * p.r), friction: 0.6, restitution: 0.55 });
-    if (p.kind === 'box') b.createFixture(new pl.Polygon(corners(p.size / 2 - S).map(c => V(c[0], c[1]))), { density: p.kg / (p.size - 2 * S) ** 2, friction: 0.5 });
+    if (p.kind === 'ball') b.createFixture(new pl.Circle(V(0, 0), p.r), { density: p.kg / (Math.PI * p.r * p.r), friction: firm || 0.6, restitution: firm ? 0 : 0.55 });
+    if (p.kind === 'box') b.createFixture(new pl.Polygon(corners(p.size / 2 - S).map(c => V(c[0], c[1]))), { density: p.kg / (p.size - 2 * S) ** 2, friction: firm || 0.5 });
     if (p.kind === 'ramp') { const h = p.length / 2; b.createFixture(new pl.Polygon([V(-h, -S), V(-h, -0.2), V(h - S, -0.2), V(h - S, p.height - S)]), { friction: doll.floorFriction() }); }
     if (!fixed) { b.setLinearVelocity(V(p.vx || 0, p.vy || 0)); b.setAngularVelocity(p.spin || 0); }
     doll.props.push(p); doll.ramps = doll.props.filter(q => q.kind === 'ramp');
@@ -27,7 +27,8 @@
 
   /* An object from the course, standing on the floor. level: how much of its full size it has grown to. */
   function build(item, level) {
-    const p = Object.assign({ id: item.id, kind: item.kind, x: item.x, y: 0, angle: 0 }, SIZES[item.kind][item.v % SIZES[item.kind].length]), f = 0.1 + 0.9 * level;
+    const p = Object.assign({ id: item.id, kind: item.kind, x: item.x, y: 0, angle: 0, fixed: item.fixed !== false }, SIZES[item.kind][item.v % SIZES[item.kind].length]), f = 0.1 + 0.9 * level;
+    if (p.kind === 'box' && item.size) { p.kg = 12 * (item.size / 0.33) ** 2; p.size = item.size; } // the size you chose
     if (p.kind === 'ramp') p.height *= level;
     if (p.kind === 'ball') { p.r *= 0.4 + 0.6 * level; p.y = p.r; }
     if (p.kind === 'box') { p.size *= f; p.kg *= f * f; p.y = p.size / 2; }
@@ -61,10 +62,9 @@
   }
 
   class Sandbox {
-    /* keep: what an earlier sandbox's carry() returned, so objects stay put when a new dummy steps in. */
-    constructor(genes, seed, world, keep) {
-      const props = keep ? keep.props : [];
-      this.body = new P.Ragdoll({ rand: CM.randomiser(seed), world, startX: this._clearSpot(keep ? keep.x : 0, props) });
+    /* props: the lab's objects. He always starts from the same line, facing the same things. */
+    constructor(genes, seed, world, props = []) {
+      this.body = new P.Ragdoll({ rand: CM.randomiser(seed), world, startX: 0 });
       this.brain = new CM.Brain(genes); this.sense = this.body.sense(); this.startX = this.sense.hipX;
       this.tick = 0; this.fallen = false; this.wobbling = 0; this.rest = 0; this.shoves = []; this.held = null;
       for (const p of props) put(this.body, p);
@@ -74,22 +74,8 @@
     get distance() { return this.sense.hipX - this.startX; }
     pose() { return this.body.pose(); }
 
-    _clearSpot(x, props) {
-      x = Math.max(-50, Math.min(380, x));
-      const blocked = () => props.some(p => { const half = (p.length || p.size * 1.42 || p.r * 2) / 2; return p.y < 2.2 && Math.abs(p.x - x) < half + 0.6; });
-      while (blocked() && x > -55) x -= 0.2;
-      return x;
-    }
-    carry() {
-      return { x: this.sense.hipX - 0.4, props: this.props.map(p => { const b = p.body, at = b.getPosition(), v = b.getLinearVelocity(), { body, before, ...plain } = p; return Object.assign(plain, { x: at.x, y: at.y, angle: b.getAngle(), vx: v.x, vy: v.y, spin: b.getAngularVelocity() }); }) };
-    }
-
     /* ---------- Objects ---------- */
-    add(item, x) { // drop one of the lab's objects in from above, at x
-      const p = build(item, 1); p.x = x;
-      if (p.kind !== 'ramp') { p.y = 1.6; for (const q of this.props) { const at = q.body.getPosition(); if (Math.abs(at.x - x) < 0.5) p.y = Math.max(p.y, at.y + 0.6); } }
-      put(this.body, p);
-    }
+    add(item) { const p = build(item, 1); if (!p.fixed) p.y += 0.6; put(this.body, p); } // loose things drop in, fixed ones are simply there
     remove(p) {
       if (this.held && this.held.prop === p) this.release();
       this.shoves = this.shoves.filter(s => s.body !== p.body);
@@ -112,7 +98,7 @@
     grab(x, y) {
       const hit = this.pick(x, y); if (!hit) return null;
       this.release(); this.held = hit;
-      if (hit.prop && hit.prop.kind === 'ramp') { hit.offset = hit.body.getPosition().x - x; return hit; }
+      if (hit.body.isStatic()) { hit.offset = hit.body.getPosition().x - x; return hit; }
       // A firm, springy hold, equally firm whichever part you take: strong enough to lift all of him, not to pull him apart.
       const load = hit.prop ? hit.prop.kg : 75, m = hit.body.getMass(), k = load * (2 * Math.PI * 3) ** 2, w = Math.sqrt(k / m);
       hit.body.setAwake(true);
@@ -128,7 +114,7 @@
     /* A shove, in newton-seconds, spread over a tenth of a second like a real one. 75 would change his speed by 1 m/s. */
     push(hit, x, y, ix, iy) {
       const m = hit.body.getMass(), size = Math.hypot(ix, iy) || 1, k = Math.min(1, (hit.prop ? m * 5 : 200 * Math.min(1, m / 3)) / size);
-      if (hit.prop && hit.prop.kind === 'ramp') return;
+      if (hit.body.isStatic()) return;
       this.shoves.push({ body: hit.body, at: hit.body.getLocalPoint(V(x, y)), fx: ix * k * 10, fy: iy * k * 10, left: 12 });
     }
 
@@ -146,7 +132,7 @@
       for (const s of this.shoves) { s.body.applyForce(V(s.fx, s.fy), s.body.getWorldPoint(s.at), true); s.left--; }
       this.shoves = this.shoves.filter(s => s.left > 0);
       const h = this.held;
-      if (h && h.target !== undefined) { const x = h.body.getPosition().x, d = h.target - x; if (Math.abs(d) > 1e-4) { h.body.setPosition(V(x + Math.max(-0.02, Math.min(0.02, d)), 0)); b.wake(); } }
+      if (h && h.target !== undefined) { const x = h.body.getPosition().x, d = h.target - x; if (Math.abs(d) > 1e-4) { h.body.setPosition(V(x + Math.max(-0.02, Math.min(0.02, d)), h.body.getPosition().y)); b.wake(); } }
       b.step();
       this.rest = this.fallen && !h && !this.shoves.length ? this.rest + P.STEP : 0;
     }
