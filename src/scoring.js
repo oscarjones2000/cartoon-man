@@ -19,7 +19,7 @@
   class WalkScorer {
     constructor(rules = RULES) {
       this.r = rules;
-      this.finished = false; this.fell = false; this.reason = '';
+      this.finished = false; this.fell = false; this.reason = ''; this.ending = '';
       this.startX = null; this.distance = 0; this.stepped = 0; this.steps = 0;
       this.upright = 0; this.jerk = 0; this.effort = 0; this.flight = 0; this.ticks = 0;
       this.lastFoot = -1; this.progressAt = 0; this.prev = null;
@@ -33,7 +33,9 @@
       this.time = s.time;
 
       if (s.crashed || Math.abs(s.lean) > r.fallLean || s.hipHeight < r.minHipHeight) {
-        this.finished = this.fell = true; this.reason = 'fell over'; return;
+        this.finished = this.fell = true; this.reason = 'fell over';
+        this.ending = Math.abs(s.lean) < 0.35 ? 'buckled' : s.lean > 0 ? 'backwards' : 'forwards';
+        return;
       }
 
       // Distance only counts up to his front foot, so throwing himself forward gains nothing.
@@ -64,8 +66,8 @@
       for (let i = 0; i < 6; i++) this.effort += s.speeds[i] * s.speeds[i] * dt;
       this.ticks++;
 
-      if (s.time - this.progressAt > r.stallSeconds) { this.finished = true; this.reason = 'got stuck'; }
-      if (s.time >= r.maxSeconds) { this.finished = true; this.reason = 'finished his turn'; }
+      if (s.time - this.progressAt > r.stallSeconds) { this.finished = true; this.reason = 'got stuck'; this.ending = 'stuck'; }
+      if (s.time >= r.maxSeconds) { this.finished = true; this.reason = 'finished his turn'; this.ending = 'finished'; }
     }
 
     result() {
@@ -81,7 +83,7 @@
       let score = 0; for (const n in earned) score += earned[n];
       for (const n in kept) score *= kept[n];
       const parts = Object.assign({}, earned, kept);
-      return { score, parts, distance: this.distance, walked: this.stepped, steps: this.steps, time: this.time || 0, fell: this.fell, reason: this.reason };
+      return { score, parts, distance: this.distance, walked: this.stepped, steps: this.steps, time: this.time || 0, fell: this.fell, reason: this.reason, ending: this.ending };
     }
   }
 

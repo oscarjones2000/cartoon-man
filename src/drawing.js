@@ -130,28 +130,51 @@
 
   /* ---------- The stage ---------- */
   class Stage {
-    constructor(canvas) { this.canvas = canvas; this.camX = 0.6; }
-    draw({ trials, star: lead, record, ghosts, dt, time, level }) {
+    constructor(canvas) { this.canvas = canvas; this.camX = 0.6; this.lanes = new Map(); }
+    draw(scene) {
       const { g, w, h } = fit(this.canvas);
+      this._scene(g, w, h, this, scene);
+    }
+
+    /* Several men side by side, each in his own window with his own camera. runners: [{ trial, title, note }] */
+    drawLanes({ runners, dt, time, level }) {
+      const { g, w, h } = fit(this.canvas), { cols, rows } = Stage.grid(runners.length, w), lw = w / cols, lh = h / rows;
+      runners.forEach((r, i) => {
+        if (!this.lanes.has(i)) this.lanes.set(i, { camX: 0.6 });
+        g.save(); g.translate((i % cols) * lw, Math.floor(i / cols) * lh); g.beginPath(); g.rect(0, 0, lw, lh); g.clip();
+        this._scene(g, lw, lh, this.lanes.get(i), { trials: [], star: r.trial, record: 0, ghosts: false, dt, time, level, ahead: -0.35 });
+        g.strokeStyle = INK; g.lineWidth = 3; g.strokeRect(0, 0, lw, lh);
+        g.textAlign = 'left'; g.textBaseline = 'top'; g.fillStyle = INK;
+        g.font = '800 16px ' + FONT; g.fillText(r.title, 10, 9);
+        g.font = '700 13px ' + FONT; g.fillText(r.note, 10, 29, lw - 18);
+        g.restore();
+      });
+    }
+    static grid(n, w) {
+      const most = Math.max(2, Math.floor(w / 230)), rows = Math.ceil(n / Math.min(most, 5));
+      return { rows, cols: Math.ceil(n / rows) };
+    }
+
+    _scene(g, w, h, cam, { trials, star: lead, record, ghosts, dt, time, level, ahead = 0.4 }) {
       const scale = Math.min(h / 2.75, w / 3.4), floor = h - Math.max(46, h * 0.17);
-      const want = lead ? lead.sense.hipX + 0.4 : 0.6;
-      this.camX += (want - this.camX) * (Math.abs(want - this.camX) > 6 ? 1 : 1 - Math.exp(-dt * 6));
-      const sx = x => w / 2 + (x - this.camX) * scale;
+      const want = lead ? lead.sense.hipX + ahead : 0.6;
+      cam.camX += (want - cam.camX) * (Math.abs(want - cam.camX) > 6 ? 1 : 1 - Math.exp(-dt * 6));
+      const camX = cam.camX, sx = x => w / 2 + (x - camX) * scale;
 
       const sky = g.createLinearGradient(0, 0, 0, floor); sky.addColorStop(0, '#7cc8f2'); sky.addColorStop(1, '#d9f1f7');
       g.fillStyle = sky; g.fillRect(0, 0, w, h);
-      this._scroll(w, 0.08, 460, (x, i) => { g.fillStyle = '#fff'; const y = h * (0.14 + 0.1 * (Math.abs(i) % 3)); g.beginPath(); g.arc(x, y, 20, 0, TAU); g.arc(x + 26, y - 9, 26, 0, TAU); g.arc(x + 56, y, 19, 0, TAU); g.rect(x, y, 56, 19); g.fill(); }, scale);
-      this._scroll(w, 0.2, 520, x => { g.fillStyle = '#a5dba0'; g.beginPath(); g.ellipse(x, floor + 30, 330, h * 0.3, 0, Math.PI, TAU); g.fill(); }, scale);
+      this._scroll(w, 0.08, 460, (x, i) => { g.fillStyle = '#fff'; const y = h * (0.14 + 0.1 * (Math.abs(i) % 3)); g.beginPath(); g.arc(x, y, 20, 0, TAU); g.arc(x + 26, y - 9, 26, 0, TAU); g.arc(x + 56, y, 19, 0, TAU); g.rect(x, y, 56, 19); g.fill(); }, scale, camX);
+      this._scroll(w, 0.2, 520, x => { g.fillStyle = '#a5dba0'; g.beginPath(); g.ellipse(x, floor + 30, 330, h * 0.3, 0, Math.PI, TAU); g.fill(); }, scale, camX);
       this._scroll(w, 0.45, 390, (x, i) => {
         g.fillStyle = '#6fbf7b'; g.beginPath(); g.ellipse(x, floor + 20, 230, h * 0.15, 0, Math.PI, TAU); g.fill();
         if (i % 2 === 0) { const y = floor - h * 0.1; g.fillStyle = '#8a5a3c'; g.fillRect(x - 4, y - 14, 8, 34); g.fillStyle = '#3f9c62'; g.beginPath(); g.arc(x, y - 34, 26, 0, TAU); g.fill(); }
-      }, scale);
+      }, scale, camX);
 
       // ground follows the level's own shape
       const pts = level.ground;
       g.beginPath(); g.moveTo(sx(pts[0][0]), h + 5); for (const p of pts) g.lineTo(sx(p[0]), floor - p[1] * scale); g.lineTo(sx(pts[pts.length - 1][0]), h + 5); g.closePath();
       g.fillStyle = '#d8693f'; g.fill(); g.strokeStyle = INK; g.lineWidth = 3; g.stroke();
-      const a = Math.floor(this.camX - w / 2 / scale) - 1, b = Math.ceil(this.camX + w / 2 / scale) + 1;
+      const a = Math.floor(camX - w / 2 / scale) - 1, b = Math.ceil(camX + w / 2 / scale) + 1;
       g.textAlign = 'center'; g.textBaseline = 'top'; g.font = '700 14px ' + FONT;
       for (let m = a; m <= b; m++) {
         const y = floor - CM.Physics.groundHeight(pts, m) * scale;
@@ -165,7 +188,7 @@
         g.fillStyle = INK; g.font = '800 12px ' + FONT; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText('BEST', x + 7, y - 0.95 * scale + 15.5);
       }
 
-      g.save(); g.translate(w / 2 - this.camX * scale, floor); g.scale(scale, -scale);
+      g.save(); g.translate(w / 2 - camX * scale, floor); g.scale(scale, -scale);
       if (ghosts) {
         for (const t of trials) if (t !== lead) { const x = t.sense.hipX; if (x > a - 1 && x < b + 1) { g.globalAlpha = t.done ? 0.03 : 0.075; drawGhost(g, t); } }
         g.globalAlpha = 1;
@@ -173,8 +196,8 @@
       if (lead) drawMan(g, lead, time);
       g.restore();
     }
-    _scroll(w, speed, gap, paint, scale) {
-      const off = this.camX * scale * speed;
+    _scroll(w, speed, gap, paint, scale, camX) {
+      const off = camX * scale * speed;
       for (let i = Math.floor((off - 350) / gap); i * gap - off < w + 350; i++) paint(i * gap - off, i);
     }
   }

@@ -40,6 +40,17 @@
       this.population = this.population.map((_, i) => (i ? this._child() : Float64Array.from(genes)));
     }
 
+    /* The whole family's state, so that learning can carry on later exactly where it left off. */
+    save() {
+      const list = a => Array.from(a);
+      return { recipe: list(this.recipe), tweak: this.tweak, spread: list(this.spread), pathS: list(this.pathS), pathC: list(this.pathC) };
+    }
+    resume(family, generation) {
+      this._around(family.recipe, family.tweak); this.generation = generation;
+      for (const k of ['spread', 'pathS', 'pathC']) this[k] = Float64Array.from(family[k]);
+      this.population = this.population.map((_, i) => (i ? this._child() : Float64Array.from(this.recipe)));
+    }
+
     /* Breed the next generation from everyone's scores. */
     next(scores) {
       const { size: n, cs, cc, c1, cm, mu, spread } = this;

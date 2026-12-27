@@ -14,6 +14,8 @@
   .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
   .title { position: absolute; left: 16px; top: 12px; max-width: min(620px, 90%); }
   #caption { margin: 3px 0 0; font-size: 14px; }
+  #status { margin: 0; padding: 9px 16px; background: var(--ink); color: #fff; font-size: 18px; line-height: 1.35; font-variant-numeric: tabular-nums; }
+  .lanes .title { display: none; }
   .controls { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; padding: 12px 16px 0; }
   button { font: inherit; color: var(--ink); background: var(--card); border: 2.5px solid var(--ink); border-radius: 10px; padding: 7px 14px; min-height: 40px; cursor: pointer; white-space: nowrap; }
   button:hover:not(:disabled):not([aria-pressed="true"]) { background: #e6f3ec; }
@@ -43,12 +45,14 @@
     <canvas id="stage" role="img" aria-label="Cartoon man trying to walk along a running track"></canvas>
     <div class="title"><h1>Cartoon Man Learns to Walk</h1><p id="caption"></p></div>
   </section>
+  <p id="status"></p>
   <section class="controls" aria-label="Controls">
     <button id="pause" aria-pressed="false">Pause</button>
     <div class="speeds" role="group" aria-label="Training speed">
       <button data-speed="1" aria-pressed="true">1×</button><button data-speed="2" aria-pressed="false">2×</button><button data-speed="4" aria-pressed="false">4×</button><button data-speed="max" aria-pressed="false">Fastest</button>
     </div>
     <button id="watch" aria-pressed="false" disabled>Watch best only</button>
+    <button id="life" aria-pressed="false" disabled>Life story</button>
     <button id="save" disabled>Save brain</button><button id="load">Load brain</button>
     <input id="file" type="file" accept=".json,application/json" hidden>
     <button id="reset">Reset</button>
@@ -405,7 +409,7 @@ globalThis.CM = { planck: globalThis.planck };
   class WalkScorer {
     constructor(rules = RULES) {
       this.r = rules;
-      this.finished = false; this.fell = false; this.reason = '';
+      this.finished = false; this.fell = false; this.reason = ''; this.ending = '';
       this.startX = null; this.distance = 0; this.stepped = 0; this.steps = 0;
       this.upright = 0; this.jerk = 0; this.effort = 0; this.flight = 0; this.ticks = 0;
       this.lastFoot = -1; this.progressAt = 0; this.prev = null;
@@ -419,7 +423,9 @@ globalThis.CM = { planck: globalThis.planck };
       this.time = s.time;
 
       if (s.crashed || Math.abs(s.lean) > r.fallLean || s.hipHeight < r.minHipHeight) {
-        this.finished = this.fell = true; this.reason = 'fell over'; return;
+        this.finished = this.fell = true; this.reason = 'fell over';
+        this.ending = Math.abs(s.lean) < 0.35 ? 'buckled' : s.lean > 0 ? 'backwards' : 'forwards';
+        return;
       }
 
       // Distance only counts up to his front foot, so throwing himself forward gains nothing.
@@ -450,8 +456,8 @@ globalThis.CM = { planck: globalThis.planck };
       for (let i = 0; i < 6; i++) this.effort += s.speeds[i] * s.speeds[i] * dt;
       this.ticks++;
 
-      if (s.time - this.progressAt > r.stallSeconds) { this.finished = true; this.reason = 'got stuck'; }
-      if (s.time >= r.maxSeconds) { this.finished = true; this.reason = 'finished his turn'; }
+      if (s.time - this.progressAt > r.stallSeconds) { this.finished = true; this.reason = 'got stuck'; this.ending = 'stuck'; }
+      if (s.time >= r.maxSeconds) { this.finished = true; this.reason = 'finished his turn'; this.ending = 'finished'; }
     }
 
     result() {
@@ -467,7 +473,7 @@ globalThis.CM = { planck: globalThis.planck };
       let score = 0; for (const n in earned) score += earned[n];
       for (const n in kept) score *= kept[n];
       const parts = Object.assign({}, earned, kept);
-      return { score, parts, distance: this.distance, walked: this.stepped, steps: this.steps, time: this.time || 0, fell: this.fell, reason: this.reason };
+      return { score, parts, distance: this.distance, walked: this.stepped, steps: this.steps, time: this.time || 0, fell: this.fell, reason: this.reason, ending: this.ending };
     }
   }
 
@@ -571,6 +577,17 @@ globalThis.CM = { planck: globalThis.planck };
       this.population = this.population.map((_, i) => (i ? this._child() : Float64Array.from(genes)));
     }
 
+    /* The whole family's state, so that learning can carry on later exactly where it left off. */
+    save() {
+      const list = a => Array.from(a);
+      return { recipe: list(this.recipe), tweak: this.tweak, spread: list(this.spread), pathS: list(this.pathS), pathC: list(this.pathC) };
+    }
+    resume(family, generation) {
+      this._around(family.recipe, family.tweak); this.generation = generation;
+      for (const k of ['spread', 'pathS', 'pathC']) this[k] = Float64Array.from(family[k]);
+      this.population = this.population.map((_, i) => (i ? this._child() : Float64Array.from(this.recipe)));
+    }
+
     /* Breed the next generation from everyone's scores. */
     next(scores) {
       const { size: n, cs, cc, c1, cm, mu, spread } = this;
@@ -598,6 +615,47 @@ globalThis.CM = { planck: globalThis.planck };
 })(globalThis.CM);
 
 </script>
+<!-- src/story.js -->
+<script>
+/* STORY — which generations to remember, and how to describe him in plain English. Words and numbers only. */
+(function (CM) {
+  'use strict';
+  /* Milestones: 1, 10, 25, 50, 100, 250, 500, 1000, 2500 and so on for ever. */
+  function isMilestone(n) {
+    if (n === 1) return true;
+    while (n >= 100 && n % 10 === 0) n /= 10;
+    return n === 10 || n === 25 || n === 50;
+  }
+
+  const ENDINGS = {
+    backwards: ['falls backwards', 'fell backwards'], forwards: ['falls flat on his face', 'fell on his face'],
+    buckled: ['crumples in a heap', 'crumpled in a heap'], stuck: ['gets stuck', 'got stuck'], finished: ['is still going at the bell', 'still going at the bell'],
+  };
+  const WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
+  const steps = n => (WORDS[n] || n) + (n === 1 ? ' step' : ' steps');
+
+  /* Boil several test runs down to what he can typically do: the middle result, and the commonest ending. */
+  function abilityFrom(runs) {
+    const middle = k => runs.map(r => r[k]).sort((a, b) => a - b)[Math.floor(runs.length / 2)], count = {};
+    for (const r of runs) count[r.ending] = (count[r.ending] || 0) + 1;
+    const ending = Object.keys(count).sort((a, b) => count[b] - count[a])[0];
+    return { steps: middle('steps'), distance: middle('distance'), ending, times: count[ending], runs: runs.length };
+  }
+
+  function describe(generation, a) {
+    const start = `Gen ${generation}: `;
+    if (!a) return start + 'fifty random brains having a go. No idea what legs are for';
+    const usually = a.times === a.runs ? '' : a.times * 2 > a.runs ? 'usually ' : 'often ', ends = usually + ENDINGS[a.ending][0], far = a.distance.toFixed(0) + ' metres';
+    if (a.ending === 'finished') return start + `${usually}walks for his whole turn without falling, about ${far} in ${steps(a.steps)}`;
+    if (a.steps === 0) return start + `can't manage a single step yet, and ${ends}`;
+    if (a.distance >= 5) return start + `can walk about ${far} in ${steps(a.steps)}, then ${ends}`;
+    return start + `can manage ${steps(a.steps)}, then ${ends}`;
+  }
+
+  CM.Story = { isMilestone, abilityFrom, describe, ENDINGS };
+})(globalThis.CM);
+
+</script>
 <!-- src/training.js -->
 <script>
 /* TRAINING — runs one generation after another. The game and the graphics-free proof both use this exact file. */
@@ -611,6 +669,7 @@ globalThis.CM = { planck: globalThis.planck };
       this.evo = new CM.Evolution(CM.BrainSpec.GENES, seed, settings);
       this.seeds = CM.randomiser(seed ^ 0x5bd1e995);
       this.history = []; this.best = null; this.record = 0;
+      this.story = []; // the best walker so far, remembered at each milestone generation
       this.begin();
     }
     get generation() { return this.evo.generation; }
@@ -619,6 +678,7 @@ globalThis.CM = { planck: globalThis.planck };
       const seed = this.newSeed();
       this.trials = this.evo.population.map(genes => new CM.Trial(genes, seed, this.challenge));
     }
+    recheck(genes) { return Array.from({ length: RECHECKS }, () => new CM.Trial(genes, this.newSeed(), this.challenge).run()); }
     finish() { // everyone has had a turn: record it, pick the champion, breed the next lot
       const results = this.trials.map(t => t.scorer.result()), n = this.generation;
       let top = 0; results.forEach((r, i) => { if (r.score > results[top].score) top = i; });
@@ -626,11 +686,11 @@ globalThis.CM = { planck: globalThis.planck };
       this.history.push({ generation: n, best: far, average: results.reduce((a, r) => a + r.distance, 0) / results.length, score: results[top].score });
       this.record = Math.max(this.record, far);
       if (!this.best || results[top].score > this.best.score) {
-        const genes = this.evo.population[top], runs = [];
-        for (let i = 0; i < RECHECKS; i++) runs.push(new CM.Trial(genes, this.newSeed(), this.challenge).run());
+        const genes = this.evo.population[top], runs = this.recheck(genes);
         const mean = k => runs.reduce((a, r) => a + r[k], 0) / runs.length;
-        if (!this.best || mean('score') > this.best.score) this.best = { genes, score: mean('score'), distance: mean('distance'), generation: n };
+        if (!this.best || mean('score') > this.best.score) this.best = { genes, score: mean('score'), distance: mean('distance'), generation: n, ability: CM.Story.abilityFrom(runs) };
       }
+      if (CM.Story.isMilestone(n)) this.story.push({ generation: n, from: this.best.generation, genes: this.best.genes, ability: this.best.ability });
       this.evo.next(results.map(r => r.score));
       this.begin();
     }
@@ -638,16 +698,52 @@ globalThis.CM = { planck: globalThis.planck };
 
     save() {
       const b = this.best;
-      return { generation: b.generation, score: b.score, distance: b.distance, reached: this.generation, record: this.record, history: this.history, genes: Array.from(b.genes) };
+      return { generation: b.generation, score: b.score, distance: b.distance, reached: this.generation, record: this.record, history: this.history, genes: Array.from(b.genes),
+        ability: b.ability, family: this.evo.save(), story: this.story.map(c => Object.assign({}, c, { genes: Array.from(c.genes) })) };
     }
     restore(d) {
-      this.evo.startFrom(d.genes, d.reached);
-      this.best = { genes: Float64Array.from(d.genes), score: d.score, distance: d.distance, generation: d.generation };
+      if (d.family) this.evo.resume(d.family, d.reached); else this.evo.startFrom(d.genes, d.reached);
+      this.best = { genes: Float64Array.from(d.genes), score: d.score, distance: d.distance, generation: d.generation, ability: d.ability || CM.Story.abilityFrom(this.recheck(d.genes)) };
+      this.story = d.story || [];
       this.history = d.history; this.record = d.record;
       this.begin();
     }
   }
   CM.Training = Training;
+})(globalThis.CM);
+
+</script>
+<!-- src/memory.js -->
+<script>
+/* MEMORY — keeps his progress in the browser between visits, and checks that saved data is sound before using it. */
+(function (CM) {
+  'use strict';
+  const KIND = 'cartoon-man-brain', VERSION = 1, SLOT = 'cartoon-man-learns-to-walk/autosave';
+
+  const num = v => typeof v === 'number' && isFinite(v), list = (v, n) => Array.isArray(v) && v.length === n && v.every(num);
+  const whole = v => Number.isInteger(v) && v >= 0, genes = v => list(v, CM.BrainSpec.GENES);
+  const ability = a => !!a && whole(a.steps) && num(a.distance) && Object.keys(CM.Story.ENDINGS).includes(a.ending) && whole(a.times) && whole(a.runs);
+  const family = f => !!f && num(f.tweak) && f.tweak > 0 && ['recipe', 'spread', 'pathS', 'pathC'].every(k => genes(f[k])) && f.spread.every(v => v > 0);
+  const chapter = c => !!c && whole(c.generation) && whole(c.from) && genes(c.genes) && ability(c.ability);
+
+  /* Returns the data if it really is one of his brains, otherwise null. Files from the first version have no
+     ability, family or story, which is fine. */
+  function check(d) {
+    const ok = d && d.kind === KIND && d.version === VERSION && genes(d.genes) && [d.generation, d.reached].every(whole) && [d.score, d.distance, d.record].every(num)
+      && Array.isArray(d.history) && d.history.every(p => p && whole(p.generation) && [p.best, p.average, p.score].every(num))
+      && (d.ability == null || ability(d.ability)) && (d.family == null || family(d.family)) && (d.story == null || (Array.isArray(d.story) && d.story.every(chapter)));
+    return ok ? d : null;
+  }
+  const pack = training => JSON.stringify(Object.assign({ kind: KIND, version: VERSION }, training.save()));
+  const unpack = text => { try { return check(JSON.parse(text)); } catch (e) { return null; } };
+
+  /* Browsers can refuse storage (private windows, full disk), so every call reports whether it worked. */
+  const attempt = f => { try { return f(); } catch (e) { return false; } };
+  const store = training => attempt(() => { localStorage.setItem(SLOT, pack(training)); return true; });
+  const recall = () => attempt(() => { const text = localStorage.getItem(SLOT); return text ? unpack(text) : null; }) || null;
+  const forget = () => attempt(() => { localStorage.removeItem(SLOT); return true; });
+
+  CM.Memory = { pack, unpack, store, recall, forget };
 })(globalThis.CM);
 
 </script>
@@ -785,28 +881,51 @@ globalThis.CM = { planck: globalThis.planck };
 
   /* ---------- The stage ---------- */
   class Stage {
-    constructor(canvas) { this.canvas = canvas; this.camX = 0.6; }
-    draw({ trials, star: lead, record, ghosts, dt, time, level }) {
+    constructor(canvas) { this.canvas = canvas; this.camX = 0.6; this.lanes = new Map(); }
+    draw(scene) {
       const { g, w, h } = fit(this.canvas);
+      this._scene(g, w, h, this, scene);
+    }
+
+    /* Several men side by side, each in his own window with his own camera. runners: [{ trial, title, note }] */
+    drawLanes({ runners, dt, time, level }) {
+      const { g, w, h } = fit(this.canvas), { cols, rows } = Stage.grid(runners.length, w), lw = w / cols, lh = h / rows;
+      runners.forEach((r, i) => {
+        if (!this.lanes.has(i)) this.lanes.set(i, { camX: 0.6 });
+        g.save(); g.translate((i % cols) * lw, Math.floor(i / cols) * lh); g.beginPath(); g.rect(0, 0, lw, lh); g.clip();
+        this._scene(g, lw, lh, this.lanes.get(i), { trials: [], star: r.trial, record: 0, ghosts: false, dt, time, level, ahead: -0.35 });
+        g.strokeStyle = INK; g.lineWidth = 3; g.strokeRect(0, 0, lw, lh);
+        g.textAlign = 'left'; g.textBaseline = 'top'; g.fillStyle = INK;
+        g.font = '800 16px ' + FONT; g.fillText(r.title, 10, 9);
+        g.font = '700 13px ' + FONT; g.fillText(r.note, 10, 29, lw - 18);
+        g.restore();
+      });
+    }
+    static grid(n, w) {
+      const most = Math.max(2, Math.floor(w / 230)), rows = Math.ceil(n / Math.min(most, 5));
+      return { rows, cols: Math.ceil(n / rows) };
+    }
+
+    _scene(g, w, h, cam, { trials, star: lead, record, ghosts, dt, time, level, ahead = 0.4 }) {
       const scale = Math.min(h / 2.75, w / 3.4), floor = h - Math.max(46, h * 0.17);
-      const want = lead ? lead.sense.hipX + 0.4 : 0.6;
-      this.camX += (want - this.camX) * (Math.abs(want - this.camX) > 6 ? 1 : 1 - Math.exp(-dt * 6));
-      const sx = x => w / 2 + (x - this.camX) * scale;
+      const want = lead ? lead.sense.hipX + ahead : 0.6;
+      cam.camX += (want - cam.camX) * (Math.abs(want - cam.camX) > 6 ? 1 : 1 - Math.exp(-dt * 6));
+      const camX = cam.camX, sx = x => w / 2 + (x - camX) * scale;
 
       const sky = g.createLinearGradient(0, 0, 0, floor); sky.addColorStop(0, '#7cc8f2'); sky.addColorStop(1, '#d9f1f7');
       g.fillStyle = sky; g.fillRect(0, 0, w, h);
-      this._scroll(w, 0.08, 460, (x, i) => { g.fillStyle = '#fff'; const y = h * (0.14 + 0.1 * (Math.abs(i) % 3)); g.beginPath(); g.arc(x, y, 20, 0, TAU); g.arc(x + 26, y - 9, 26, 0, TAU); g.arc(x + 56, y, 19, 0, TAU); g.rect(x, y, 56, 19); g.fill(); }, scale);
-      this._scroll(w, 0.2, 520, x => { g.fillStyle = '#a5dba0'; g.beginPath(); g.ellipse(x, floor + 30, 330, h * 0.3, 0, Math.PI, TAU); g.fill(); }, scale);
+      this._scroll(w, 0.08, 460, (x, i) => { g.fillStyle = '#fff'; const y = h * (0.14 + 0.1 * (Math.abs(i) % 3)); g.beginPath(); g.arc(x, y, 20, 0, TAU); g.arc(x + 26, y - 9, 26, 0, TAU); g.arc(x + 56, y, 19, 0, TAU); g.rect(x, y, 56, 19); g.fill(); }, scale, camX);
+      this._scroll(w, 0.2, 520, x => { g.fillStyle = '#a5dba0'; g.beginPath(); g.ellipse(x, floor + 30, 330, h * 0.3, 0, Math.PI, TAU); g.fill(); }, scale, camX);
       this._scroll(w, 0.45, 390, (x, i) => {
         g.fillStyle = '#6fbf7b'; g.beginPath(); g.ellipse(x, floor + 20, 230, h * 0.15, 0, Math.PI, TAU); g.fill();
         if (i % 2 === 0) { const y = floor - h * 0.1; g.fillStyle = '#8a5a3c'; g.fillRect(x - 4, y - 14, 8, 34); g.fillStyle = '#3f9c62'; g.beginPath(); g.arc(x, y - 34, 26, 0, TAU); g.fill(); }
-      }, scale);
+      }, scale, camX);
 
       // ground follows the level's own shape
       const pts = level.ground;
       g.beginPath(); g.moveTo(sx(pts[0][0]), h + 5); for (const p of pts) g.lineTo(sx(p[0]), floor - p[1] * scale); g.lineTo(sx(pts[pts.length - 1][0]), h + 5); g.closePath();
       g.fillStyle = '#d8693f'; g.fill(); g.strokeStyle = INK; g.lineWidth = 3; g.stroke();
-      const a = Math.floor(this.camX - w / 2 / scale) - 1, b = Math.ceil(this.camX + w / 2 / scale) + 1;
+      const a = Math.floor(camX - w / 2 / scale) - 1, b = Math.ceil(camX + w / 2 / scale) + 1;
       g.textAlign = 'center'; g.textBaseline = 'top'; g.font = '700 14px ' + FONT;
       for (let m = a; m <= b; m++) {
         const y = floor - CM.Physics.groundHeight(pts, m) * scale;
@@ -820,7 +939,7 @@ globalThis.CM = { planck: globalThis.planck };
         g.fillStyle = INK; g.font = '800 12px ' + FONT; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText('BEST', x + 7, y - 0.95 * scale + 15.5);
       }
 
-      g.save(); g.translate(w / 2 - this.camX * scale, floor); g.scale(scale, -scale);
+      g.save(); g.translate(w / 2 - camX * scale, floor); g.scale(scale, -scale);
       if (ghosts) {
         for (const t of trials) if (t !== lead) { const x = t.sense.hipX; if (x > a - 1 && x < b + 1) { g.globalAlpha = t.done ? 0.03 : 0.075; drawGhost(g, t); } }
         g.globalAlpha = 1;
@@ -828,8 +947,8 @@ globalThis.CM = { planck: globalThis.planck };
       if (lead) drawMan(g, lead, time);
       g.restore();
     }
-    _scroll(w, speed, gap, paint, scale) {
-      const off = this.camX * scale * speed;
+    _scroll(w, speed, gap, paint, scale, camX) {
+      const off = camX * scale * speed;
       for (let i = Math.floor((off - 350) / gap); i * gap - off < w + 350; i++) paint(i * gap - off, i);
     }
   }
@@ -902,18 +1021,19 @@ globalThis.CM = { planck: globalThis.planck };
 (function (CM) {
   'use strict';
   const $ = id => document.getElementById(id), D = CM.Drawing, STEP = CM.Physics.STEP;
-  const FILE_KIND = 'cartoon-man-brain', FILE_VERSION = 1;
   const challenge = CM.CHALLENGES.walk;
   const newSeed = () => Math.floor(Math.random() * 1e9);
   const stage = new D.Stage($('stage'));
 
-  let training, lead, demo = null, demoRest = 0;
-  let speed = 1, paused = false, watching = false, owed = 0, demoOwed = 0, hoverX = null, clock = 0, resetArmed = 0;
+  let training, lead, demo = null, demoRest = 0, race = null, raceRest = 0;
+  let view = 'crowd'; // 'crowd', 'best' (watch best only) or 'story' (life story)
+  let saveFailed = false, savedAt = 0;
+  let speed = 1, paused = false, owed = 0, demoOwed = 0, hoverX = null, clock = 0, resetArmed = 0;
 
   function begin(saved) {
     training = new CM.Training(newSeed(), challenge);
     if (saved) training.restore(saved);
-    lead = training.trials[0]; demo = null; setWatching(false);
+    lead = training.trials[0]; demo = race = null; setView('crowd');
   }
 
   function trainingTick() {
@@ -922,7 +1042,7 @@ globalThis.CM = { planck: globalThis.planck };
       if (!t.done) { running++; t.step(); }
       else if ((t.flop = (t.flop || 0) + 1) < 70) t.step(); // let him finish collapsing
     }
-    if (!running) { training.finish(); lead = training.trials[0]; if (training.generation === 3) say(''); }
+    if (!running) { training.finish(); lead = training.trials[0]; if (performance.now() - savedAt > 2000) autosave(); }
   }
   function chooseLead() {
     let far = null; for (const t of training.trials) if (!t.done && (!far || t.scorer.distance > far.scorer.distance)) far = t;
@@ -930,13 +1050,38 @@ globalThis.CM = { planck: globalThis.planck };
   }
   function startDemo() { demo = new CM.Trial(training.best.genes, newSeed(), challenge); demo.of = training.best; demoRest = 0; }
 
+  /* Life story: the best walker from each milestone, all given the same starting wobble. */
+  const MOST_LANES = 10;
+  function startRace() {
+    const all = training.story, seed = newSeed();
+    const shown = all.length > MOST_LANES ? [all[0], ...all.slice(1 - MOST_LANES)] : all;
+    race = shown.map((c, i) => ({ chapter: c, title: `Gen ${c.generation}` + (i && shown[i - 1].from === c.from ? ' (same brain)' : ''), trial: new CM.Trial(c.genes, seed, challenge) })); raceRest = 0;
+    $('stage').parentElement.style.minHeight = CM.Drawing.Stage.grid(race.length, $('stage').clientWidth).rows * 210 + 'px';
+  }
+  function raceTick() {
+    for (const r of race) if (!r.trial.done || (r.flop = (r.flop || 0) + 1) < 70) r.trial.step();
+    if (race.every(r => r.trial.done) && (raceRest += STEP) > 3.5) startRace();
+  }
+  const laneNote = t => { const s = t.scorer; return s.distance.toFixed(1) + ' m, ' + (t.done ? CM.Story.ENDINGS[s.ending][1] : s.steps + (s.steps === 1 ? ' step' : ' steps')); };
+
+  function autosave() {
+    if (!training.best) return;
+    savedAt = performance.now();
+    const ok = CM.Memory.store(training);
+    if (!ok && !saveFailed) say('This browser will not let me autosave. Use Save brain before you close the page.', true);
+    saveFailed = !ok;
+  }
+
   let before = performance.now();
   function frame(now) {
     const dt = Math.min(0.1, (now - before) / 1000); before = now;
     if (!paused) {
       clock += dt;
-      if (watching) { // the demo always plays at normal speed while training carries on behind it
-        for (demoOwed += dt; demoOwed >= STEP; demoOwed -= STEP) { demo.step(); if (demo.done && (demoRest += STEP) > 1.8) startDemo(); }
+      if (view !== 'crowd') { // replays always play at normal speed while training carries on behind it
+        for (demoOwed += dt; demoOwed >= STEP; demoOwed -= STEP) {
+          if (view === 'story') raceTick();
+          else { demo.step(); if (demo.done && (demoRest += STEP) > 1.8) startDemo(); }
+        }
       }
       const max = speed === 'max', until = performance.now() + (max ? 24 : 13);
       owed = max ? Infinity : owed + dt * speed;
@@ -950,8 +1095,10 @@ globalThis.CM = { planck: globalThis.planck };
 
   function draw(dt) {
     const { trials, history, record, best, generation } = training;
-    const star = watching ? demo : lead;
-    stage.draw({ trials, star, record, ghosts: !watching, dt, time: clock, level: challenge.level });
+    // In the life story, the numbers and the live brain follow the most experienced man.
+    const star = view === 'best' ? demo : view === 'story' ? race[race.length - 1].trial : lead;
+    if (view === 'story') stage.drawLanes({ runners: race.map(r => ({ trial: r.trial, title: r.title, note: laneNote(r.trial) })), dt, time: clock, level: challenge.level });
+    else stage.draw({ trials, star, record, ghosts: view === 'crowd', dt, time: clock, level: challenge.level });
     D.drawBrain($('brain'), star && star.brain);
     const hit = D.drawGraph($('graph'), history, hoverX), tip = $('tip');
     tip.hidden = !hit;
@@ -962,51 +1109,60 @@ globalThis.CM = { planck: globalThis.planck };
     set('now', star.scorer.distance.toFixed(1) + ' m');
     set('steps', String(star.scorer.steps));
     set('alive', trials.filter(t => !t.done).length + ' of ' + trials.length);
-    set('caption', paused ? 'Paused' : watching ? `Best brain so far, from generation ${demo.of.generation}. Training carries on behind the scenes.`
+    set('caption', paused ? 'Paused' : view === 'best' ? `Best brain so far, from generation ${demo.of.generation}. Training carries on behind the scenes.`
       : 'In colour: the current leader. In grey: the rest of his generation.');
-    $('watch').disabled = !best; $('save').disabled = !best;
+    set('status', CM.Story.describe(generation, best && best.ability));
+    $('life').disabled = !training.story.length; $('watch').disabled = !best; $('save').disabled = !best;
     if (resetArmed && performance.now() > resetArmed) { resetArmed = 0; $('reset').textContent = 'Reset'; }
   }
 
   /* ---------- Buttons ---------- */
   function say(text, bad) { $('message').textContent = text; $('message').className = bad ? 'bad' : ''; }
-  function setWatching(on) { watching = on; $('watch').setAttribute('aria-pressed', String(on)); if (on) startDemo(); }
+  function setView(next) {
+    view = next; demoOwed = 0;
+    $('watch').setAttribute('aria-pressed', String(view === 'best')); $('life').setAttribute('aria-pressed', String(view === 'story'));
+    $('stage').parentElement.classList.toggle('lanes', view === 'story'); $('stage').parentElement.style.minHeight = '';
+    if (view === 'best') startDemo();
+    if (view === 'story') startRace();
+  }
   $('pause').onclick = () => { paused = !paused; $('pause').textContent = paused ? 'Play' : 'Pause'; $('pause').setAttribute('aria-pressed', String(paused)); };
   for (const b of document.querySelectorAll('[data-speed]')) b.onclick = () => {
     speed = b.dataset.speed === 'max' ? 'max' : Number(b.dataset.speed); owed = 0;
     for (const o of document.querySelectorAll('[data-speed]')) o.setAttribute('aria-pressed', String(o === b));
   };
-  $('watch').onclick = () => { if (training.best) setWatching(!watching); say(''); };
+  $('watch').onclick = () => { setView(view === 'best' ? 'crowd' : 'best'); say(''); };
+  $('life').onclick = () => {
+    setView(view === 'story' ? 'crowd' : 'story');
+    say(view === 'story' ? 'The best walker he had at each milestone, all from the same start. Training carries on behind.' : '');
+  };
   $('reset').onclick = () => {
     if (!resetArmed) { resetArmed = performance.now() + 4000; $('reset').textContent = 'Forget it all?'; return say('Press again to wipe his memory. Save his brain first if you want to keep it.'); }
-    resetArmed = 0; $('reset').textContent = 'Reset'; begin(); say('Memory wiped. He is a complete beginner again.');
+    resetArmed = 0; $('reset').textContent = 'Reset'; CM.Memory.forget(); begin(); say('Memory wiped. He is a complete beginner again.');
   };
   $('save').onclick = () => {
-    const best = training.best, data = Object.assign({ kind: FILE_KIND, version: FILE_VERSION }, training.save());
-    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
+    const best = training.best;
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([CM.Memory.pack(training)], { type: 'application/json' }));
     a.download = `cartoon-man-brain-generation-${best.generation}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-    say(`Saved the best brain (generation ${best.generation}) to your downloads folder.`);
+    say(`Saved his best brain and life story to your downloads folder.`);
   };
   $('load').onclick = () => $('file').click();
   $('file').onchange = async e => {
     const file = e.target.files[0]; e.target.value = ''; if (!file) return;
-    try { load(JSON.parse(await file.text())); }
-    catch (err) { say('That file is not one of his brains, so nothing was changed. Pick a file made with the Save button.', true); }
+    const saved = CM.Memory.unpack(await file.text());
+    if (!saved) return say('That file is not one of his brains, so nothing was changed. Pick a file made with the Save button.', true);
+    begin(saved); setView('best'); autosave();
+    say(`Loaded his brain from generation ${saved.generation}. Press "Watch best only" again to see the whole crowd.`);
   };
-  function load(d) {
-    const num = v => typeof v === 'number' && isFinite(v);
-    const ok = d && d.kind === FILE_KIND && d.version === FILE_VERSION && Array.isArray(d.genes) && d.genes.length === CM.BrainSpec.GENES && d.genes.every(num)
-      && [d.generation, d.score, d.distance, d.reached, d.record].every(num) && Array.isArray(d.history) && d.history.every(p => p && [p.generation, p.best, p.average, p.score].every(num));
-    if (!ok) throw new Error('not a brain');
-    begin(d); setWatching(true);
-    say(`Loaded a brain from generation ${d.generation}. Press "Watch best only" again to see the whole crowd.`);
-  }
   $('graph').onpointermove = e => { hoverX = e.offsetX; };
   $('graph').onpointerleave = () => { hoverX = null; };
 
-  begin();
+  // Pick up where he left off last time, if there was a last time.
+  const last = CM.Memory.recall();
+  begin(last);
+  if (last) say(`Welcome back. He remembers everything up to generation ${last.reached - 1}.`);
+  for (const [target, event] of [[window, 'pagehide'], [document, 'visibilitychange']]) target.addEventListener(event, () => { if (event === 'pagehide' || document.hidden) autosave(); });
   requestAnimationFrame(frame);
-  CM.debug = { state: () => ({ training, demo, watching, paused, speed }) };
+  CM.debug = { state: () => ({ training, demo, race, view, paused, speed }) };
 })(globalThis.CM);
 
 </script>
