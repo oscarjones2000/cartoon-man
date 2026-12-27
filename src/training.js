@@ -61,15 +61,15 @@
 
     setWorld(world) { this.world = Object.assign({}, this.world, world); this.rejudge = true; this.stirNext = 0.05; }
 
-    /* Things start small and grow to full size as the crowd copes. Beginners first learn to walk without the harness. */
-    course() { return this.help > 0 || (!this.items.length && !this.shove) ? null : { items: this.items.map(i => Object.assign({}, i)), shove: this.shove && Object.assign({}, this.shove) }; }
+    /* Objects are solid and full size from the moment they are placed. Your shoves wait until he can walk without the harness, then build up. */
+    course() { const shove = this.help > 0 ? null : this.shove; return !this.items.length && !shove ? null : { items: this.items.map(i => Object.assign({}, i)), shove: shove && Object.assign({}, shove) }; }
     _changed() { this.rev++; this.rejudge = true; this.hopeless = 0; this.coped = undefined; }
     room(kind, x, but, size) { // is there space for this kind of object here?
       const half = (k, s) => (k === 'ramp' ? 0.75 : k === 'box' ? (s || 0.33) / 2 : 0.11), mine = half(kind, size);
       return x - mine > 0.7 && x < 15 && !this.items.some(i => i.id !== but && Math.abs(i.x - x) < half(i.kind, i.size) + mine);
     }
     addItem(kind, x, size) {
-      const item = { id: this.items.reduce((a, i) => Math.max(a, i.id), 0) + 1, kind, v: this.items.filter(i => i.kind === kind).length % 2, x: Math.round(x * 100) / 100, level: 0.1, fixed: this.fixed };
+      const item = { id: this.items.reduce((a, i) => Math.max(a, i.id), 0) + 1, kind, v: this.items.filter(i => i.kind === kind).length % 2, x: Math.round(x * 100) / 100, level: 1, fixed: this.fixed };
       if (kind === 'box' && size) item.size = size;
       this.items.push(item); this._changed(); return item;
     }
@@ -85,13 +85,14 @@
     stopShoves() { if (this.shove) { this.shove = null; this._changed(); } }
     mark(results) {
       if (!this.lesson || this.jobRev !== this.rev) return; // the course changed while they were out on it
-      const all = [...this.items, ...(this.shove ? [this.shove] : [])], full = () => all.every(l => l.level === 1), was = full();
+      const s = this.lesson.shove && this.shove;
       this.coped = results.filter(r => r.ending === 'finished').length;
+      if (!s) return;
       if (this.coped >= results.length * 0.2) {
         this.hopeless = 0;
-        if (!was) { for (const l of all) { l.held = l.level; l.level = Math.min(1, l.level + 0.1); } this.rejudge = true; if (full()) this.finds.push({ generation: this.generation, text: 'Everything in the lab is now full size' }); }
+        if (s.level < 1) { s.held = s.level; s.level = Math.min(1, s.level + 0.1); this.rejudge = true; if (s.level === 1) this.finds.push({ generation: this.generation, text: 'Your shoves are now full strength' }); }
       } else if (this.coped) this.hopeless = 0;
-      else if (++this.hopeless >= 12) { this.hopeless = 0; for (const l of all) l.level = Math.max(0.1, l.held || 0, Math.min(l.level, l.level - 0.1)); this.rejudge = true; } // ease off, but never below what he has managed
+      else if (++this.hopeless >= 12) { this.hopeless = 0; s.level = Math.max(0.1, s.held || 0, s.level - 0.1); this.rejudge = true; } // ease off, but never below what he has managed
     }
 
     /* The meters: what the ten best of this generation typically did, smoothed so that the needle does not twitch. */
@@ -137,7 +138,7 @@
       };
     }
     restore(d) {
-      this.fixed = d.fixed !== false; this.items = (d.items || []).map(i => Object.assign({}, i)); this.shove = d.shove ? Object.assign({}, d.shove) : null;
+      this.fixed = d.fixed !== false; this.items = (d.items || []).map(i => Object.assign({}, i, { level: 1 })); this.shove = d.shove ? Object.assign({}, d.shove) : null;
       if (d.world) this.world = Object.assign({}, d.world);
       if (d.family) this.evo.resume(d.family, d.reached); else this.evo.startFrom(d.genes, d.reached);
       this.best = { genes: Float64Array.from(d.genes), score: d.score, distance: d.distance, generation: d.generation, ability: d.ability || CM.Story.abilityFrom(this.recheck(d.genes).map(j => run(j, this.challenge))) };

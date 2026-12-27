@@ -154,8 +154,8 @@
     if (w.gravity !== 1) now.gravity = { name: w.gravity < 1 ? 'Weaker gravity' : 'Stronger gravity', level: 1, note: LAB.gravity.text(Math.round(w.gravity * 100)) };
     if (w.grip !== 1) now.grip = { name: w.grip < 1 ? 'A slippery floor' : 'A grippy floor', level: 1, note: LAB.grip.text(Math.round(w.grip * 100)) };
     const { items, shove, help, coped } = training, count = k => { const n = items.filter(i => i.kind === k).length, w = k === 'box' && n > 1 ? 'boxes' : k + (n > 1 ? 's' : ''); return n ? [`${n} ${w}`] : []; };
-    const small = Math.min(1, ...items.map(i => i.level)), stayed = coped === undefined ? '' : ` ${coped} of 50 got through everything.`, wait = 'Joins in once he can walk without the harness.';
-    if (items.length) now.items = { name: [...count('box'), ...count('ball'), ...count('ramp')].join(', '), level: help ? 0 : small, note: help ? wait : (small === 1 ? 'Full size.' : `Grown to ${Math.round(small * 100)}% so far.`) + stayed };
+    const stayed = coped === undefined ? '' : ` ${coped} of 50 got through everything.`, wait = 'Joins in once he can walk without the harness.';
+    if (items.length) now.items = { name: [...count('box'), ...count('ball'), ...count('ramp')].join(', '), level: (coped || 0) / 50, note: stayed.trim() || 'Waiting for the first results.' };
     if (shove) now.shove = { name: 'Your shoves', level: help ? 0 : shove.level, stop: true, note: help ? wait : `${Math.round(shove.level * 100)}% as hard as you.` + (items.length ? '' : stayed.replace('got through everything', 'stayed up')) };
     const last = training.history[training.history.length - 1]; for (const k of ['gravity', 'grip']) if (now[k] && last && last.stayed !== undefined) now[k].note += `, ${last.stayed} of 50 stayed up`;
     $('lessons').hidden = !Object.keys(now).length;
@@ -199,7 +199,7 @@
 
   /* ---------- Your hands: grab, push, add and remove ---------- */
   /* There is one lab and one set of objects. In the crowd, the tools act on all fifty. Only Grab needs a single dummy. */
-  const plans = () => training.items.map(i => CM.Props.build(hand && hand.item === i.id ? Object.assign({}, i, { x: hand.x }) : i, 1)).filter((p, k) => !crowd.course || training.items[k].level < 1 || hand);
+  const plans = () => training.items.filter(i => hand && hand.item === i.id).map(i => CM.Props.build(Object.assign({}, i, { x: hand.x }), 1)); // where the one you are moving will land
   function pickItem(x, y, slack) { let best = null, near = slack; for (const i of training.items) { const p = CM.Props.build(i, 1), d = CM.Props.distanceTo(p, x - p.x, y - p.y); if (d < near) { near = d; best = i; } } return best; }
   function pickRunner(x, y, slack) { for (const t of [lead, ...crowd.trials]) if (!t.done) { const hit = CM.Props.pickPart(t.body, x, y, slack); if (hit) return hit; } return null; }
   function shoveAll(part, ix, iy) { // the same shove, on the same part, for everyone still on his feet
@@ -267,7 +267,7 @@
     if (training.full) return say('Six objects is the most the lab can hold. Remove something first.');
     if (!training.room(kind, x, 0, boxSize)) return say('There is no room there. Leave a gap, and keep clear of the start line.');
     const item = training.addItem(kind, x, boxSize), how = training.fixed ? ', fixed to the floor' : ''; choose('grab');
-    if (view === 'crowd') { restart(); say(training.help > 0 ? `Placed${how}. It stays a dashed outline until he can walk without the harness.` : `Placed${how}. All fifty now face it, starting small. The dashed outline is its full size.`); }
+    if (view === 'crowd') { restart(); say(`Placed${how}. All fifty now face it.`); }
     else { solo.add(item); say(`Placed${how}. The whole crowd will practise with it too.`); }
   }
   $('clear').onclick = () => { for (const i of [...training.items]) training.removeItem(i.id); if (solo) for (const p of [...solo.props]) solo.remove(p); if (view === 'crowd') restart(); };

@@ -1046,15 +1046,15 @@ globalThis.CM = { planck: globalThis.planck };
 
     setWorld(world) { this.world = Object.assign({}, this.world, world); this.rejudge = true; this.stirNext = 0.05; }
 
-    /* Things start small and grow to full size as the crowd copes. Beginners first learn to walk without the harness. */
-    course() { return this.help > 0 || (!this.items.length && !this.shove) ? null : { items: this.items.map(i => Object.assign({}, i)), shove: this.shove && Object.assign({}, this.shove) }; }
+    /* Objects are solid and full size from the moment they are placed. Your shoves wait until he can walk without the harness, then build up. */
+    course() { const shove = this.help > 0 ? null : this.shove; return !this.items.length && !shove ? null : { items: this.items.map(i => Object.assign({}, i)), shove: shove && Object.assign({}, shove) }; }
     _changed() { this.rev++; this.rejudge = true; this.hopeless = 0; this.coped = undefined; }
     room(kind, x, but, size) { // is there space for this kind of object here?
       const half = (k, s) => (k === 'ramp' ? 0.75 : k === 'box' ? (s || 0.33) / 2 : 0.11), mine = half(kind, size);
       return x - mine > 0.7 && x < 15 && !this.items.some(i => i.id !== but && Math.abs(i.x - x) < half(i.kind, i.size) + mine);
     }
     addItem(kind, x, size) {
-      const item = { id: this.items.reduce((a, i) => Math.max(a, i.id), 0) + 1, kind, v: this.items.filter(i => i.kind === kind).length % 2, x: Math.round(x * 100) / 100, level: 0.1, fixed: this.fixed };
+      const item = { id: this.items.reduce((a, i) => Math.max(a, i.id), 0) + 1, kind, v: this.items.filter(i => i.kind === kind).length % 2, x: Math.round(x * 100) / 100, level: 1, fixed: this.fixed };
       if (kind === 'box' && size) item.size = size;
       this.items.push(item); this._changed(); return item;
     }
@@ -1070,13 +1070,14 @@ globalThis.CM = { planck: globalThis.planck };
     stopShoves() { if (this.shove) { this.shove = null; this._changed(); } }
     mark(results) {
       if (!this.lesson || this.jobRev !== this.rev) return; // the course changed while they were out on it
-      const all = [...this.items, ...(this.shove ? [this.shove] : [])], full = () => all.every(l => l.level === 1), was = full();
+      const s = this.lesson.shove && this.shove;
       this.coped = results.filter(r => r.ending === 'finished').length;
+      if (!s) return;
       if (this.coped >= results.length * 0.2) {
         this.hopeless = 0;
-        if (!was) { for (const l of all) { l.held = l.level; l.level = Math.min(1, l.level + 0.1); } this.rejudge = true; if (full()) this.finds.push({ generation: this.generation, text: 'Everything in the lab is now full size' }); }
+        if (s.level < 1) { s.held = s.level; s.level = Math.min(1, s.level + 0.1); this.rejudge = true; if (s.level === 1) this.finds.push({ generation: this.generation, text: 'Your shoves are now full strength' }); }
       } else if (this.coped) this.hopeless = 0;
-      else if (++this.hopeless >= 12) { this.hopeless = 0; for (const l of all) l.level = Math.max(0.1, l.held || 0, Math.min(l.level, l.level - 0.1)); this.rejudge = true; } // ease off, but never below what he has managed
+      else if (++this.hopeless >= 12) { this.hopeless = 0; s.level = Math.max(0.1, s.held || 0, s.level - 0.1); this.rejudge = true; } // ease off, but never below what he has managed
     }
 
     /* The meters: what the ten best of this generation typically did, smoothed so that the needle does not twitch. */
@@ -1122,7 +1123,7 @@ globalThis.CM = { planck: globalThis.planck };
       };
     }
     restore(d) {
-      this.fixed = d.fixed !== false; this.items = (d.items || []).map(i => Object.assign({}, i)); this.shove = d.shove ? Object.assign({}, d.shove) : null;
+      this.fixed = d.fixed !== false; this.items = (d.items || []).map(i => Object.assign({}, i, { level: 1 })); this.shove = d.shove ? Object.assign({}, d.shove) : null;
       if (d.world) this.world = Object.assign({}, d.world);
       if (d.family) this.evo.resume(d.family, d.reached); else this.evo.startFrom(d.genes, d.reached);
       this.best = { genes: Float64Array.from(d.genes), score: d.score, distance: d.distance, generation: d.generation, ability: d.ability || CM.Story.abilityFrom(this.recheck(d.genes).map(j => run(j, this.challenge))) };
@@ -1608,8 +1609,8 @@ globalThis.CM = { planck: globalThis.planck };
     if (w.gravity !== 1) now.gravity = { name: w.gravity < 1 ? 'Weaker gravity' : 'Stronger gravity', level: 1, note: LAB.gravity.text(Math.round(w.gravity * 100)) };
     if (w.grip !== 1) now.grip = { name: w.grip < 1 ? 'A slippery floor' : 'A grippy floor', level: 1, note: LAB.grip.text(Math.round(w.grip * 100)) };
     const { items, shove, help, coped } = training, count = k => { const n = items.filter(i => i.kind === k).length, w = k === 'box' && n > 1 ? 'boxes' : k + (n > 1 ? 's' : ''); return n ? [`${n} ${w}`] : []; };
-    const small = Math.min(1, ...items.map(i => i.level)), stayed = coped === undefined ? '' : ` ${coped} of 50 got through everything.`, wait = 'Joins in once he can walk without the harness.';
-    if (items.length) now.items = { name: [...count('box'), ...count('ball'), ...count('ramp')].join(', '), level: help ? 0 : small, note: help ? wait : (small === 1 ? 'Full size.' : `Grown to ${Math.round(small * 100)}% so far.`) + stayed };
+    const stayed = coped === undefined ? '' : ` ${coped} of 50 got through everything.`, wait = 'Joins in once he can walk without the harness.';
+    if (items.length) now.items = { name: [...count('box'), ...count('ball'), ...count('ramp')].join(', '), level: (coped || 0) / 50, note: stayed.trim() || 'Waiting for the first results.' };
     if (shove) now.shove = { name: 'Your shoves', level: help ? 0 : shove.level, stop: true, note: help ? wait : `${Math.round(shove.level * 100)}% as hard as you.` + (items.length ? '' : stayed.replace('got through everything', 'stayed up')) };
     const last = training.history[training.history.length - 1]; for (const k of ['gravity', 'grip']) if (now[k] && last && last.stayed !== undefined) now[k].note += `, ${last.stayed} of 50 stayed up`;
     $('lessons').hidden = !Object.keys(now).length;
@@ -1653,7 +1654,7 @@ globalThis.CM = { planck: globalThis.planck };
 
   /* ---------- Your hands: grab, push, add and remove ---------- */
   /* There is one lab and one set of objects. In the crowd, the tools act on all fifty. Only Grab needs a single dummy. */
-  const plans = () => training.items.map(i => CM.Props.build(hand && hand.item === i.id ? Object.assign({}, i, { x: hand.x }) : i, 1)).filter((p, k) => !crowd.course || training.items[k].level < 1 || hand);
+  const plans = () => training.items.filter(i => hand && hand.item === i.id).map(i => CM.Props.build(Object.assign({}, i, { x: hand.x }), 1)); // where the one you are moving will land
   function pickItem(x, y, slack) { let best = null, near = slack; for (const i of training.items) { const p = CM.Props.build(i, 1), d = CM.Props.distanceTo(p, x - p.x, y - p.y); if (d < near) { near = d; best = i; } } return best; }
   function pickRunner(x, y, slack) { for (const t of [lead, ...crowd.trials]) if (!t.done) { const hit = CM.Props.pickPart(t.body, x, y, slack); if (hit) return hit; } return null; }
   function shoveAll(part, ix, iy) { // the same shove, on the same part, for everyone still on his feet
@@ -1721,7 +1722,7 @@ globalThis.CM = { planck: globalThis.planck };
     if (training.full) return say('Six objects is the most the lab can hold. Remove something first.');
     if (!training.room(kind, x, 0, boxSize)) return say('There is no room there. Leave a gap, and keep clear of the start line.');
     const item = training.addItem(kind, x, boxSize), how = training.fixed ? ', fixed to the floor' : ''; choose('grab');
-    if (view === 'crowd') { restart(); say(training.help > 0 ? `Placed${how}. It stays a dashed outline until he can walk without the harness.` : `Placed${how}. All fifty now face it, starting small. The dashed outline is its full size.`); }
+    if (view === 'crowd') { restart(); say(`Placed${how}. All fifty now face it.`); }
     else { solo.add(item); say(`Placed${how}. The whole crowd will practise with it too.`); }
   }
   $('clear').onclick = () => { for (const i of [...training.items]) training.removeItem(i.id); if (solo) for (const p of [...solo.props]) solo.remove(p); if (view === 'crowd') restart(); };

@@ -5,7 +5,7 @@
 He starts from nothing every time you open it, and you watch fifty beginners at once try, fall and improve.
 The sliders under **Coach** change what earns points, and he adapts while you watch.
 There is one lab: every box, ball, ramp and shove you add is faced by all fifty, together, in the same place every time.
-Objects start small and grow to full size (the dashed outline) as the crowd copes.
+Objects are solid and full size as soon as you place them.
 Last time's learner is kept: press **Carry on** to bring him back. This is still being worked on.
 
 - **To go back to the version before the sandbox tools:** open `versions/2-live-learning/index.html`.
