@@ -47,6 +47,7 @@
       <div class="title"><h1>Crash test dummy</h1><p>Test lab. Built to fall over.</p></div>
       <nav class="bar" aria-label="Lab controls">
         <button id="pause" aria-pressed="false">Pause</button>
+        <button id="reset">Reset</button>
         <button id="crowd">Watch the best one</button>
         <button id="p-progress" aria-expanded="false" aria-controls="progress">Progress</button>
         <button id="p-sliders" aria-expanded="false" aria-controls="sliders">Coach</button>
@@ -80,7 +81,7 @@
     </section>
     <section class="panel" id="data" aria-label="Data" hidden>
     <p id="status" class="strong"></p>
-    <div class="row"><button id="save" disabled>Save to file</button><button id="load">Load from file</button><button id="reset">Start from 0</button></div>
+    <div class="row"><button id="save" disabled>Save to file</button><button id="load">Load from file</button></div>
     <input id="file" type="file" accept=".json,application/json" hidden>
     <h2>Metres walked, by generation</h2>
     <div class="plot"><canvas id="graph" role="img" aria-label="Line graph of best and average distance in each generation"></canvas><div id="tip" hidden></div></div>

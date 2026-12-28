@@ -17,8 +17,8 @@
   let owed = 0, hoverX = null, resetArmed = 0, noteUntil = 0;
 
   function begin(saved) {
-    const coach = training && training.coach, world = training && training.world; training = new CM.Training(newSeed(), challenge);
-    if (saved) training.restore(saved); else if (coach) { training.coach = Object.assign({}, coach); training.world = Object.assign({}, world); }
+    const old = training, coach = old && old.coach, world = old && old.world; training = new CM.Training(newSeed(), challenge);
+    if (saved) training.restore(saved); else if (coach) { training.coach = Object.assign({}, coach); training.world = Object.assign({}, world); training.fixed = old.fixed; training.items = old.items; } // the lab stays as you set it up
     race = null; setView('crowd'); gather(); showCoach(); showLab(); shownFinds = -1;
     if (fast && !paused) practise();
   }
@@ -123,7 +123,7 @@
     if (performance.now() > noteUntil) $('message').hidden = true;
     const { best, story, history, generation } = training;
     $('crowd').disabled = !best && view === 'crowd'; $('save').disabled = !best; $('life').disabled = !story.length;
-    if (resetArmed && performance.now() > resetArmed) { resetArmed = 0; $('reset').textContent = 'Start from 0'; }
+    if (resetArmed && performance.now() > resetArmed) { resetArmed = 0; $('reset').textContent = 'Reset'; }
     news();
     if ($('data').hidden) return;
     const text = CM.Story.describe(generation, best && best.ability, training.help); if ($('status').textContent !== text) $('status').textContent = text;
@@ -333,8 +333,8 @@
   $('pause').onclick = () => { paused = !paused; looking = false; if (paused) say('Paused. You can still add, move and remove things. With Grab, drag the background to look further along.'); if (!paused) { dropHand(); if (crowd.stale) gather(); } $('pause').textContent = paused ? 'Play' : 'Pause'; press('pause', paused); if (fast && !paused) practise(); };
   $('fixed').onclick = () => { training.setFixed(!training.fixed); if (view === 'crowd') restart(); else startSolo(); };
   $('reset').onclick = () => {
-    if (!resetArmed) { resetArmed = performance.now() + 4000; $('reset').textContent = 'Forget it all?'; return say('Press again to wipe everything he has learned. Save to a file first if you want to keep it.'); }
-    resetArmed = 0; $('reset').textContent = 'Start from 0'; CM.Memory.forget(); $('carry').hidden = true; begin(); say('Wiped. He is a complete beginner again.');
+    if (!resetArmed) { resetArmed = performance.now() + 4000; $('reset').textContent = 'Sure?'; return say('Press again and he forgets everything he has learned. Your objects and sliders stay. To keep him, save him first: Progress, then "Save, graph and more".'); }
+    resetArmed = 0; $('reset').textContent = 'Reset'; CM.Memory.forget(); $('carry').hidden = true; begin(); say('Reset. He is a complete beginner again.');
   };
   $('save').onclick = () => {
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([CM.Memory.pack(training)], { type: 'application/json' }));
