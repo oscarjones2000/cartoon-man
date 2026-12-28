@@ -66,11 +66,11 @@
     _changed() { this.rev++; this.rejudge = true; this.hopeless = 0; this.coped = undefined; }
     room(kind, x, but, size) { // is there space for this kind of object here?
       const half = (k, s) => (k === 'ramp' ? 0.75 : k === 'box' ? (s || 0.33) / 2 : 0.11), mine = half(kind, size);
-      return x - mine > 0.7 && x < 15 && !this.items.some(i => i.id !== but && Math.abs(i.x - x) < half(i.kind, i.size) + mine);
+      return x - mine > 0.7 && x < 15 && !this.items.some(i => i.id !== but && Math.abs(i.x - x) < half(i.kind, i.wide || i.size) + mine);
     }
-    addItem(kind, x, size) {
+    addItem(kind, x, size, wide) {
       const item = { id: this.items.reduce((a, i) => Math.max(a, i.id), 0) + 1, kind, v: this.items.filter(i => i.kind === kind).length % 2, x: Math.round(x * 100) / 100, level: 1, fixed: this.fixed };
-      if (kind === 'box' && size) item.size = size;
+      if (kind === 'box' && size) { item.size = size; item.wide = wide || size; }
       this.items.push(item); this._changed(); return item;
     }
     setFixed(on) { this.fixed = on; for (const i of this.items) i.fixed = on; this._changed(); }
@@ -79,7 +79,7 @@
       if (x !== null && (x < 1.5 || x > 15)) return false;
       this.finish = x === null ? null : Math.round(x * 100) / 100; this.fastest = undefined; this.lineCrossed = false; this._changed(); return true;
     }
-    moveItem(id, x) { if (id === 'finish') return this.setFinish(x); const i = this.items.find(q => q.id === id); if (i && Math.abs(i.x - x) > 0.02 && this.room(i.kind, x, id, i.size)) { i.x = x; this._changed(); return true; } return false; }
+    moveItem(id, x) { if (id === 'finish') return this.setFinish(x); const i = this.items.find(q => q.id === id); if (i && Math.abs(i.x - x) > 0.02 && this.room(i.kind, x, id, i.wide || i.size)) { i.x = x; this._changed(); return true; } return false; }
     removeItem(id) { const n = this.items.length; this.items = this.items.filter(i => i.id !== id); if (this.items.length !== n) this._changed(); }
     shoved(size) { // size in newton-seconds, plus or minus for right or left
       const s = this.shove || { left: 0, right: 0, level: 0.1 }, side = size > 0 ? 'right' : 'left', was = s.left + s.right, n = Math.min(200, Math.abs(size));

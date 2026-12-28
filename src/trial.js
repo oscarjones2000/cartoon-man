@@ -26,7 +26,7 @@
       if (lesson) this.lesson = new CM.Lesson(this.body, lesson, seed);
 
       this.scorer = challenge.scorer(help, coach); this.scorer.keep = keep; // habits he has learned and should not lose
-      this.scorer.hurdles = this.props.filter(p => p.fixed).map(p => { const half = p.kind === 'ramp' ? p.length / 2 : p.kind === 'ball' ? p.r : p.size / 2; return { from: p.x - half, to: p.x + half, high: p.kind === 'ramp' ? p.height : 2 * half, lift: 0, foot: 0, past: 0 }; });
+      this.scorer.hurdles = this.props.filter(p => p.fixed).map(p => { const half = p.kind === 'ramp' ? p.length / 2 : p.kind === 'ball' ? p.r : p.wide / 2; return { from: p.x - half, to: p.x + half, high: p.kind === 'ramp' ? p.height : p.kind === 'ball' ? 2 * half : p.size, step: p.kind === 'box' && p.wide >= 0.4, lift: 0, foot: 0, up: 0, past: 0 }; });
       this.scorer.finish = lesson && lesson.finish;
       this.brain = new CM.Brain(genes);
       this.sense = this.body.sense();

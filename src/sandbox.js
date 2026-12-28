@@ -11,14 +11,15 @@
   };
   const corners = h => [[-h, -h], [h, -h], [h, h], [-h, h]];
   const wedge = p => [[-p.length / 2, 0], [p.length / 2, 0], [p.length / 2, p.height]];
-  const outline = p => (p.kind === 'box' ? corners(p.size / 2) : p.kind === 'ramp' ? wedge(p) : null);
+  const slab = (w, h) => [[-w, -h], [w, -h], [w, h], [-w, h]];
+  const outline = p => (p.kind === 'box' ? slab(p.wide / 2, p.size / 2) : p.kind === 'ramp' ? wedge(p) : null);
 
   function put(doll, spec) {
     const w = doll.world, p = Object.assign({}, spec), fixed = p.kind === 'ramp' || p.fixed, firm = p.fixed ? 0.9 : 0; // fixed things are bolted to the floor and good to stand on
     const b = p.body = w.createBody({ type: fixed ? 'static' : 'dynamic', position: V(p.x, p.y), angle: p.angle, angularDamping: 0.3 });
     b.prop = p;
     if (p.kind === 'ball') b.createFixture(new pl.Circle(V(0, 0), p.r), { density: p.kg / (Math.PI * p.r * p.r), friction: firm || 0.6, restitution: firm ? 0 : 0.55 });
-    if (p.kind === 'box') b.createFixture(new pl.Polygon(corners(p.size / 2 - S).map(c => V(c[0], c[1]))), { density: p.kg / (p.size - 2 * S) ** 2, friction: firm || 0.5 });
+    if (p.kind === 'box') b.createFixture(new pl.Polygon(slab(p.wide / 2 - S, p.size / 2 - S).map(c => V(c[0], c[1]))), { density: p.kg / ((p.size - 2 * S) * (p.wide - 2 * S)), friction: firm || 0.5 });
     if (p.kind === 'ramp') { const h = p.length / 2; b.createFixture(new pl.Polygon([V(-h, -S), V(-h, -0.2), V(h - S, -0.2), V(h - S, p.height - S)]), { friction: doll.floorFriction() }); }
     if (!fixed) { b.setLinearVelocity(V(p.vx || 0, p.vy || 0)); b.setAngularVelocity(p.spin || 0); }
     doll.props.push(p); doll.ramps = doll.props.filter(q => q.kind === 'ramp');
@@ -28,16 +29,17 @@
   /* An object from the course, standing on the floor. level: how much of its full size it has grown to. */
   function build(item, level) {
     const p = Object.assign({ id: item.id, kind: item.kind, x: item.x, y: 0, angle: 0, fixed: item.fixed !== false }, SIZES[item.kind][item.v % SIZES[item.kind].length]), f = 0.1 + 0.9 * level;
-    if (p.kind === 'box' && item.size) { p.kg = 12 * (item.size / 0.33) ** 2; p.size = item.size; } // the size you chose
+    if (p.kind === 'box' && item.size) { p.size = item.size; p.wide = item.wide || item.size; p.kg = 12 * p.size * p.wide / 0.33 ** 2; } // the height and length you chose
+    if (p.kind === 'box' && !p.wide) p.wide = p.size;
     if (p.kind === 'ramp') p.height *= level;
     if (p.kind === 'ball') { p.r *= 0.4 + 0.6 * level; p.y = p.r; }
-    if (p.kind === 'box') { p.size *= f; p.kg *= f * f; p.y = p.size / 2; }
+    if (p.kind === 'box') { p.size *= f; p.kg *= f; p.y = p.size / 2; }
     return p;
   }
   /* How far a point (seen from the object) is from its outline. */
   function distanceToProp(p, x, y) {
     if (p.kind === 'ball') return Math.hypot(x, y) - p.r;
-    if (p.kind === 'box') return Math.max(Math.abs(x), Math.abs(y)) - p.size / 2;
+    if (p.kind === 'box') return Math.max(Math.abs(x) - p.wide / 2, Math.abs(y) - p.size / 2);
     return Math.max(-y, Math.abs(x) - p.length / 2, y - p.height * (x / p.length + 0.5));
   }
 
@@ -124,7 +126,7 @@
         const s = this.sense = b.sense();
         if (!this.fallen) {
           b.command(this.brain.think(s));
-          const lost = Math.abs(s.lean) > 1.2 || s.hipHeight < 0.5;
+          const lost = Math.abs(s.lean) > 1.2 || s.hipAbove < 0.5;
           this.wobbling = lost && !this.held ? this.wobbling + THINK_EVERY * P.STEP : 0;
           if (s.crashed || this.wobbling > 0.8) { this.fallen = true; b.goLimp(); }
         }

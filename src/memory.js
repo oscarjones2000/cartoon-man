@@ -12,7 +12,7 @@
   const coach = c => !!c && Object.keys(CM.Scoring.COACH).every(k => num(c[k]) && c[k] >= 0 && c[k] <= 1);
   const world = w => !!w && num(w.gravity) && w.gravity >= 0.1 && w.gravity <= 2 && num(w.grip) && w.grip >= 0.05 && w.grip <= 1.5;
   const level = l => num(l.level) && l.level > 0 && l.level <= 1, push = v => num(v) && v >= 0 && v <= 200;
-  const item = i => !!i && whole(i.id) && ['box', 'ball', 'ramp'].includes(i.kind) && (i.v === 0 || i.v === 1) && num(i.x) && i.x >= 0 && i.x <= 16 && level(i) && (i.size == null || (num(i.size) && i.size >= 0.05 && i.size <= 0.6));
+  const item = i => !!i && whole(i.id) && ['box', 'ball', 'ramp'].includes(i.kind) && (i.v === 0 || i.v === 1) && num(i.x) && i.x >= 0 && i.x <= 16 && level(i) && (i.size == null || (num(i.size) && (i.wide == null || (num(i.wide) && i.wide >= 0.05 && i.wide <= 3)) && i.size >= 0.05 && i.size <= 0.6));
   const shove = s => !!s && push(s.left) && push(s.right) && level(s);
   const find = f => !!f && whole(f.generation) && typeof f.text === 'string' && f.text.length < 200;
 

@@ -169,8 +169,8 @@
 
     /* His eyes: how much higher (or lower) things are this far ahead than the floor he is on. */
     look(ahead) {
-      const from = this.parts.pelvis.getPosition().x, here = this.surface(from), x = from + ahead; let y = this.surface(x);
-      for (const p of this.props) if (p.kind !== 'ramp') { const at = p.body.getPosition(), half = p.r || p.size * 0.6; if (Math.abs(at.x - x) < half + 0.1) y = Math.max(y, at.y + (p.r || p.size / 2)); }
+      const from = this.parts.pelvis.getPosition().x, here = Math.max(this.surface(from), this.footing || 0), x = from + ahead; let y = this.surface(x);
+      for (const p of this.props) if (p.kind !== 'ramp') { const at = p.body.getPosition(), half = p.r || p.wide * 0.5 + p.size * 0.1; if (Math.abs(at.x - x) < half + 0.1) y = Math.max(y, at.y + (p.r || p.size / 2)); }
       return y - here;
     }
 
@@ -217,6 +217,18 @@
     pose() { const o = {}; for (const n in this.parts) { const b = this.parts[n], p = b.getPosition(); o[n] = { x: p.x, y: p.y, angle: b.getAngle() }; } return o; }
 
     /* Everything other modules may know about the body, as plain numbers. */
+    /* What he is standing on: 0 on the floor, or the height of the box under his lower foot. In mid-step, the last one. */
+    findFooting() {
+      const under = [];
+      for (const s of ['L', 'R']) if (this.touching['heel' + s] > 0 || this.touching['toes' + s] > 0) {
+        const x = this.parts['foot' + s].getPosition().x + 0.05, low = Math.min(this.lowest('foot' + s), this.lowest('toes' + s)); let on = 0;
+        for (const p of this.props) if (p.kind === 'box') { const at = p.body.getPosition(), top = at.y + p.size / 2; if (Math.abs(at.x - x) < p.wide / 2 + 0.2 && low > top - 0.03) on = Math.max(on, top); }
+        under.push(on);
+      }
+      if (under.length) this.footing = Math.min(...under);
+      return this.footing || 0;
+    }
+
     sense() {
       if (this.unseen && !this.crashed) for (const n in this.parts) if (!/^(foot|toes)/.test(n) && this.lowest(n) < 0.004) { this.crashed = n; break; }
       const pelvis = this.parts.pelvis, torso = this.parts.torso, hip = pelvis.getPosition(), v = torso.getLinearVelocity();
@@ -230,11 +242,11 @@
         return { x: f.getPosition().x, height: Math.min(this.lowest('foot' + s), this.lowest('toes' + s)), pitch: f.getAngle(), heel, toes, down: heel || toes, slide: slides.length ? Math.min(...slides) : 0 };
       };
       return {
-        time: this.time, hipX: hip.x, hipHeight: hip.y - this.surface(hip.x),
+        time: this.time, hipX: hip.x, hipHeight: hip.y - Math.max(this.surface(hip.x), this.props.length ? this.findFooting() : 0), hipAbove: hip.y - this.surface(hip.x),
         lean: torso.getAngle(), leanSpeed: torso.getAngularVelocity(), tilt: pelvis.getAngle(), vx: v.x, vy: v.y,
         angles: MOTORS.map(m => this.joints[m.name].getJointAngle()), speeds: MOTORS.map(m => this.joints[m.name].getJointSpeed()),
         eyes: this.props.length ? [this.look(0.4), this.look(0.8)] : [0, 0],
-        feet: [foot('L'), foot('R')], crashed: this.crashed,
+        footing: this.footing || 0, feet: [foot('L'), foot('R')], crashed: this.crashed,
       };
     }
     /* How far the two halves of the loosest joint have drifted apart, in metres. Used by the checks. */

@@ -328,11 +328,11 @@
     return hand && hand.item === 'finish' ? { x: hand.x, faint: true } : training.finish ? { x: training.finish } : null;
   };
   const KINDS = ['box', 'ball', 'ramp', 'finish'], TOOLS = ['grab', 'push', 'remove', ...KINDS];
-  let boxSize = 0.2, hover = null;
-  const showSize = () => put('v-size', `${Math.round(boxSize * 100)} cm`);
-  $('l-size').oninput = () => { boxSize = +$('l-size').value / 100; hover = null; showSize(); }; showSize();
+  let boxSize = 0.2, boxWide = 0.2, hover = null;
+  const showSize = () => { put('v-size', `${Math.round(boxSize * 100)} cm`); put('v-wide', `${Math.round(boxWide * 100)} cm`); };
+  $('l-size').oninput = () => { boxSize = +$('l-size').value / 100; hover = null; showSize(); }; $('l-wide').oninput = () => { boxWide = +$('l-wide').value / 100; hover = null; showSize(); }; showSize();
   /* While you choose, a dashed box shows how big it will be and where it will go. */
-  const ghost = () => (tool === 'box' && view !== 'story' && !training.full ? [CM.Props.build({ id: 0, kind: 'box', v: 0, x: hover ? stage.toLab(...hover)[0] : stage.camX + 0.6, size: boxSize }, 1)] : []);
+  const ghost = () => (tool === 'box' && view !== 'story' && !training.full ? [CM.Props.build({ id: 0, kind: 'box', v: 0, x: hover ? stage.toLab(...hover)[0] : stage.camX + 0.6, size: boxSize, wide: boxWide }, 1)] : []);
   function choose(next) { tool = next; hover = null; $('sizer').hidden = tool !== 'box'; for (const t of TOOLS) press('t-' + t, t === tool); }
   for (const t of TOOLS) $('t-' + t).onclick = () => {
     if (view === 'story') return; dropHand(); choose(t);
@@ -345,8 +345,8 @@
       if (!setup) choose('grab'); if (view === 'crowd') restart(); return say(`Finish line at ${training.finish.toFixed(1)} metres. Crossing it on his feet is now worth more than anything else.`);
     }
     if (training.full) return say('Six objects is the most the lab can hold. Remove something first.');
-    if (!training.room(kind, x, 0, boxSize)) return say('There is no room there. Leave a gap, and keep clear of the start line.');
-    const item = training.addItem(kind, x, boxSize), how = training.fixed ? ', fixed to the floor' : ''; if (!setup) choose('grab');
+    if (!training.room(kind, x, 0, boxWide)) return say('There is no room there. Leave a gap, and keep clear of the start line.');
+    const item = training.addItem(kind, x, boxSize, boxWide), how = training.fixed ? ', fixed to the floor' : ''; if (!setup) choose('grab');
     if (view === 'crowd') { restart(); say(`Placed${how}. All fifty now face it.`); }
     else { solo.add(item); say(`Placed${how}. The whole crowd will practise with it too.`); }
   }

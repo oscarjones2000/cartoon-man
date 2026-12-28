@@ -11,7 +11,7 @@
     fallLean: 1.0, minHipHeight: 0.55, // leaning or sinking further than this is a fall
     minAirTime: 0.1, minLift: 0.015, minStride: 0.15, maxStride: 1.4, // what counts as a real step
     points: { stepMetre: 10, metre: 6, uprightSecond: 0.3, nextStep: 4 }, // nextStep: part credit for a step he has started but not finished
-    over: { lift: 10, foot: 10, past: 30 }, // getting over something: foot up to its height, a foot on or beyond it, his whole body past it
+    over: { lift: 10, foot: 10, up: 25, past: 30 }, // getting over something: foot up to its height, a foot on or beyond it, his weight up on top (if it is long enough to stand on), his whole body past it
     fall: 0.6,                // falling over, or standing still, keeps this much of the score
     skid: 1,                  // mild, fixed marks off for skating on his feet. Running, with both feet off the floor, is fine
     beginnersLetOff: 0.8,     // on the full harness he is let off most of the marks off; standards rise as it loosens
@@ -46,7 +46,7 @@
       if (this.startX === null) this.startX = s.hipX;
       this.time = s.time;
 
-      if (s.crashed || Math.abs(s.lean) > r.fallLean || s.hipHeight < r.minHipHeight) {
+      if (s.crashed || Math.abs(s.lean) > r.fallLean || s.hipAbove < r.minHipHeight) {
         this.finished = this.fell = true; this.reason = 'fell over';
         this.ending = Math.abs(s.lean) < 0.35 ? 'buckled' : s.lean > 0 ? 'backwards' : 'forwards';
         return;
@@ -124,18 +124,20 @@
     _hurdles(s) {
       for (const h of this.hurdles || []) {
         if (h.past || s.hipX < h.from - 0.8) continue;
-        const was = h.lift + h.foot;
+        const was = h.lift + h.foot + h.up;
         for (const f of s.feet) {
           if (f.x > h.from - 0.4 && f.x < h.to) h.lift = Math.max(h.lift, share(f.height, 0.02, h.high + 0.03));
           if (f.down && f.x > h.from) h.foot = 1;
         }
-        if (Math.min(s.hipX, s.feet[0].x, s.feet[1].x) > h.to) { h.past = h.lift = h.foot = 1; this.stepped = Math.max(this.stepped, h.to - this.startX); } // ground past it counts, however he got over
-        if (h.lift + h.foot > was + 0.05 || h.past) this.progressAt = s.time; // still getting somewhere
+        // A step long enough to stand on: points for getting his weight up onto it, more the further his hips rise.
+        if (h.step && s.footing > h.high - 0.04 && s.hipX > h.from - 0.2) h.up = Math.max(h.up, 0.4 + 0.6 * share(s.hipAbove, 0.75, 0.82 + h.high));
+        if (Math.min(s.hipX, s.feet[0].x, s.feet[1].x) > h.to) { h.past = h.lift = h.foot = 1; if (h.step) h.up = 1; this.stepped = Math.max(this.stepped, h.to - this.startX); } // ground past it counts, however he got over
+        if (h.lift + h.foot + h.up > was + 0.05 || h.past) this.progressAt = s.time; // still getting somewhere
       }
     }
 
     result() {
-      const o = this.r.over, over = (this.hurdles || []).reduce((a, h) => a + o.lift * h.lift + o.foot * h.foot + o.past * h.past, 0);
+      const o = this.r.over, over = (this.hurdles || []).reduce((a, h) => a + o.lift * h.lift + o.foot * h.foot + o.up * h.up + o.past * h.past, 0);
       const p = this.r.points, k = this.r, c = this.coach, secs = Math.max(0.1, this.time);
       const earned = { steps: p.stepMetre * this.earned, distance: p.metre * Math.min(this.distance, this.topSpeed * this.time), upright: p.uprightSecond * this.upright, nextStep: p.nextStep * this.trying, over };
       const kept = {
@@ -156,7 +158,7 @@
       for (const k in this.keep) score *= 1 - 0.5 * Math.min(1, Math.max(0, 0.95 * this.keep[k] - habits[k]) / (0.4 * this.keep[k]));
       // The finish line. The bonus is more than anyone could earn on the way there, whatever the sliders say, so crossing
       // always beats not crossing. Quicker is worth a little more.
-      if (this.crossed) score += (this.finish + 1) * (p.stepMetre * (1 + EXTRA * (c.knees + c.arms + c.heels)) + p.metre) + 50 * (this.hurdles || []).length + 20 + 3 * Math.max(0, 20 - this.time);
+      if (this.crossed) score += (this.finish + 1) * (p.stepMetre * (1 + EXTRA * (c.knees + c.arms + c.heels)) + p.metre) + 75 * (this.hurdles || []).length + 20 + 3 * Math.max(0, 20 - this.time);
       return { crossed: !!this.crossed, habits, score, bySide, parts: Object.assign({}, earned, kept), style, distance: this.distance, walked: this.stepped, steps: this.steps, time: this.time, fell: this.fell, slid: this.slid, flight: this.flight, posture: this.upright / secs, effort: this.effort / secs, reason: this.reason, ending: this.ending };
     }
   }
