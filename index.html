@@ -33,10 +33,10 @@
   .key { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin: 0 3px 0 6px; }
   #tip { position: absolute; top: -8px; transform: translateX(-50%); width: 176px; text-align: center; background: var(--ink); color: #fff; font-size: 12.5px; padding: 5px 8px; border-radius: 8px; pointer-events: none; }
   /* The tools have a strip of their own below the lab, so they never cover the floor. */
-  #sizer { position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; background: #fff; border: 1px solid #a3a8b3; border-radius: 99px; padding: 4px 16px; white-space: nowrap; } #sizer input { width: 150px; margin: 0; } #sizer b { min-width: 46px; }
+  #strip { position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); display: flex; gap: 8px; } #scroller, #sizer { display: flex; align-items: center; gap: 10px; background: #fff; border: 1px solid #a3a8b3; border-radius: 99px; padding: 4px 16px; white-space: nowrap; } #sizer input { width: 150px; margin: 0; } #scroller input { width: 260px; margin: 0; } #sizer b { min-width: 46px; }
   .tools { position: relative; display: flex; justify-content: center; gap: 4px; padding: 7px 6px max(7px, env(safe-area-inset-bottom)); background: #fff; border-top: 1px solid #a3a8b3; } .tools button { min-height: 42px; padding: 8px 16px; }
   .story .over, .story ~ .tools > :not(#unlife) { display: none; } [hidden] { display: none !important; }
-  @media (max-width: 620px) { .over { padding: 10px 10px 0; gap: 6px; } h1 { font-size: 20px; } .title p { font-size: 13px; } .bar { font-size: 12.5px; } .bar button { padding: 4px 9px; min-height: 32px; } .tools { gap: 0; font-size: 14px; justify-content: space-around; } .tools button { padding: 8px 5px; } .panel { width: 100%; } }
+  @media (max-width: 620px) { .over { padding: 10px 10px 0; gap: 6px; } h1 { font-size: 20px; } .title p { font-size: 13px; } .bar { font-size: 12.5px; } .bar button { padding: 4px 9px; min-height: 32px; } .tools { gap: 0; font-size: 14px; justify-content: space-around; } .tools button { padding: 8px 5px; } #scroller:has(+ #sizer:not([hidden])) { display: none; } #scroller input { width: 200px; } .panel { width: 100%; } }
 </style>
 </head>
 <body>
@@ -47,6 +47,7 @@
       <div class="title"><h1>Crash test dummy</h1><p>Test lab. Built to fall over.</p></div>
       <nav class="bar" aria-label="Lab controls">
         <button id="pause" aria-pressed="false">Pause</button>
+        <button id="setup" aria-pressed="false">Set up</button>
         <button id="reset">Reset</button>
         <button id="crowd">Watch the best one</button>
         <button id="p-progress" aria-expanded="false" aria-controls="progress">Progress</button>
@@ -94,7 +95,7 @@
   </div>
 </main>
 <nav class="tools" aria-label="Tools">
-  <div id="sizer" hidden><label for="l-size">Box size</label><input id="l-size" type="range" min="5" max="60" step="1" value="20"><b id="v-size"></b></div>
+  <div id="strip"><div id="scroller" hidden><label for="l-along">Look along</label><input id="l-along" type="range" min="0" max="15" step="0.05"></div><div id="sizer" hidden><label for="l-size">Box size</label><input id="l-size" type="range" min="5" max="60" step="1" value="20"><b id="v-size"></b></div></div>
   <button id="t-grab" aria-pressed="true">Grab</button>
   <button id="t-push" aria-pressed="false">Push</button>
   <button id="t-box" aria-pressed="false">Box</button>
@@ -1435,8 +1436,8 @@ globalThis.CM = { planck: globalThis.planck };
       return { rows, cols: Math.ceil(n / rows) };
     }
 
-    _scene(g, w, h, cam, { trials, star: lead, ghosts, dt, level, ahead = 0.25, floorShare = 0.16, floorPx, blend = 1, arrow, hold, plans = [], line }) {
-      const floor = h - (floorPx ? Math.min(floorPx, h * 0.45) : Math.max(h * floorShare, floorShare > 0.1 && h > 380 ? 104 : 30)), scale = Math.min(floor / 2.32, w / 2.2);
+    _scene(g, w, h, cam, { trials, star: lead, ghosts, dt, level, ahead = 0.25, floorShare = 0.16, floorPx, blend = 1, arrow, hold, plans = [], line, zoom = 1 }) {
+      const floor = h - (floorPx ? Math.min(floorPx, h * 0.45) : Math.max(h * floorShare, floorShare > 0.1 && h > 380 ? 104 : 30)), scale = Math.min(floor / 2.32, w / 2.2) * zoom;
       const pose = lead && shown(lead.body.pose(), lead.before, blend), want = hold ? cam.camX : pose ? pose.pelvis.x + ahead : 0.6;
       cam.camX += (want - cam.camX) * (Math.abs(want - cam.camX) > 6 ? 1 : 1 - Math.exp(-dt * 6));
       const camX = cam.camX; cam.view = { camX, scale, floor, w };
@@ -1651,7 +1652,8 @@ globalThis.CM = { planck: globalThis.planck };
   function draw(dt) {
     const star = view === 'crowd' ? lead : view === 'story' ? race[race.length - 1].trial : solo;
     if (view === 'story') stage.drawLanes({ runners: race.map(r => ({ trial: r.trial, title: r.title, note: laneNote(r.trial) })), dt, level: challenge.level });
-    else stage.draw({ trials: crowd.trials, star, ghosts: view === 'crowd', dt, level: challenge.level, floorPx: 70, blend: paused ? 1 : Math.min(1, owed / STEP), arrow: hand && hand.arrow, hold: !!hand || (paused && looking), plans: [...(view === 'crowd' ? plans() : []), ...ghost()], line: lineNow() });
+    else stage.draw({ trials: crowd.trials, star, ghosts: view === 'crowd', dt, level: challenge.level, floorPx: 70, blend: paused ? 1 : Math.min(1, owed / STEP), arrow: hand && hand.arrow, hold: !!hand || (paused && looking), plans: [...(view === 'crowd' ? plans() : []), ...ghost()], line: lineNow(), zoom: setup ? 0.6 : 1 });
+    $('scroller').hidden = !paused || view === 'story'; if (document.activeElement !== $('l-along') || hand) $('l-along').value = stage.camX;
     $('clear').disabled = !training.items.length && !training.finish; press('fixed', training.fixed);
     if (performance.now() > noteUntil) $('message').hidden = true;
     const { best, story, history, generation } = training;
@@ -1751,6 +1753,12 @@ globalThis.CM = { planck: globalThis.planck };
   }
   const canvas = $('stage');
   function where(e) { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
+  let setup = false; // setting up a challenge: stopped, zoomed out, everyone waiting at the start line
+  function setUp(on) {
+    if (on) { if (view !== 'crowd') setView('crowd'); if (!paused) pause(true); gather(); setup = true; look(2.5); say('Set up your challenge. Scroll or drag to look along the floor, choose a thing below and tap to place it, drag things to move them. Then press Go.'); }
+    else { setup = false; pause(false); choose('grab'); noteUntil = 0; }
+    $('setup').textContent = setup ? 'Go' : 'Set up'; press('setup', setup); $('pause').hidden = setup;
+  }
   let looking = false; // paused, and you have slid the view along to look at another part of the floor
   const look = x => { looking = true; stage.camX = Math.max(-1, Math.min(15, x)); };
   function moveHand() { // the lab scrolls under your finger, so work out afresh where it is pointing
@@ -1764,7 +1772,10 @@ globalThis.CM = { planck: globalThis.planck };
   canvas.onpointerdown = e => {
     if (hand || view === 'story' || e.button > 0) return;
     const at = where(e), [x, y] = stage.toLab(...at), slack = e.pointerType === 'touch' ? 0.12 : 0.05;
-    if (KINDS.includes(tool)) return place(tool, x);
+    const thing = paused && view === 'crowd' && KINDS.includes(tool) && pickItem(x, y, slack);
+    if (thing) hand = { kind: 'move', at, id: e.pointerId, item: thing.id, x: thing.x, offset: thing.x - x };
+    else if (KINDS.includes(tool)) { if (!paused) return place(tool, x); hand = { kind: 'look', at, id: e.pointerId, from: at[0], cam: stage.camX, place: tool }; }
+    if (hand) { try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* the pointer has already gone */ } canvas.classList.add('holding'); return; }
     if (training.finish && (tool === 'grab' || tool === 'remove') && Math.abs(x - training.finish) < slack + 0.06 + (y > 1.7 ? 0.35 : 0) && y < 2.05 && !(view === 'crowd' ? pickItem(x, y, slack) : solo.pick(x, y, slack))) {
       if (tool === 'remove') { training.setFinish(null); if (view === 'crowd') restart(); return; }
       hand = { kind: 'move', at, id: e.pointerId, item: 'finish', x: training.finish, offset: training.finish - x };
@@ -1803,6 +1814,7 @@ globalThis.CM = { planck: globalThis.planck };
   canvas.onpointermove = e => { hover = where(e); if (hand && e.pointerId === hand.id) { hand.at = where(e); if (hand.kind === 'move' || hand.kind === 'look') moveHand(); } };
   canvas.onpointerup = e => {
     if (!hand || e.pointerId !== hand.id) return;
+    if (hand.kind === 'look' && hand.place && Math.abs(where(e)[0] - hand.from) < 6) { const kind = hand.place; look(hand.cam); const [x] = stage.toLab(...hand.at); dropHand(); return place(kind, x); } // a tap, not a drag
     if (hand.kind === 'move') { hand.at = where(e); moveHand(); const { item, x, prop, home } = hand; dropHand(); if (!training.moveItem(item, x)) { say('There is no room there. Leave a gap, and keep clear of the start line.'); if (prop) prop.body.setPosition(home); } if (view === 'crowd') restart(); return; }
     if (hand.kind === 'push') {
       hand.at = where(e); moveHand(); const [x1, y1, x2, y2] = hand.arrow; let ix = (x2 - x1) * 200, iy = (y2 - y1) * 200;
@@ -1832,11 +1844,11 @@ globalThis.CM = { planck: globalThis.planck };
   function place(kind, x) {
     if (kind === 'finish') {
       if (!training.setFinish(x)) return say('The finish line has to be between 1.5 and 15 metres from the start.');
-      choose('grab'); if (view === 'crowd') restart(); return say(`Finish line at ${training.finish.toFixed(1)} metres. Crossing it on his feet is now worth more than anything else.`);
+      if (!setup) choose('grab'); if (view === 'crowd') restart(); return say(`Finish line at ${training.finish.toFixed(1)} metres. Crossing it on his feet is now worth more than anything else.`);
     }
     if (training.full) return say('Six objects is the most the lab can hold. Remove something first.');
     if (!training.room(kind, x, 0, boxSize)) return say('There is no room there. Leave a gap, and keep clear of the start line.');
-    const item = training.addItem(kind, x, boxSize), how = training.fixed ? ', fixed to the floor' : ''; choose('grab');
+    const item = training.addItem(kind, x, boxSize), how = training.fixed ? ', fixed to the floor' : ''; if (!setup) choose('grab');
     if (view === 'crowd') { restart(); say(`Placed${how}. All fifty now face it.`); }
     else { solo.add(item); say(`Placed${how}. The whole crowd will practise with it too.`); }
   }
@@ -1869,6 +1881,7 @@ globalThis.CM = { planck: globalThis.planck };
   function say(text, bad) { $('message').hidden = false; $('message').textContent = text; $('message').className = bad ? 'bad' : ''; noteUntil = performance.now() + (bad ? 12000 : 6000); }
   function setView(next) {
     dropHand(); solo = null; looking = false;
+    if (setup && next !== 'crowd') { setup = false; $('setup').textContent = 'Set up'; press('setup', false); $('pause').hidden = false; }
     view = next; owed = 0; noteUntil = 0;
     $('crowd').textContent = view === 'crowd' ? 'Watch the best one' : 'Watch all 50'; press('trained', view === 'trained'); press('life', view === 'story');
     $('lab').classList.toggle('story', view === 'story'); $('unlife').hidden = view !== 'story'; $('sizer').hidden = view === 'story' || tool !== 'box';
@@ -1878,7 +1891,11 @@ globalThis.CM = { planck: globalThis.planck };
   const toggle = name => () => setView(view === name ? 'crowd' : name);
   $('crowd').onclick = () => setView(view === 'crowd' ? 'best' : 'crowd'); $('trained').onclick = toggle('trained'); $('life').onclick = () => { setView('story'); }; $('unlife').onclick = () => setView('crowd');
   $('trained').hidden = !builtIn;
-  $('pause').onclick = () => { paused = !paused; looking = false; if (paused) say('Paused. You can still add, move and remove things. With Grab, drag the background to look further along.'); if (!paused) { dropHand(); if (crowd.stale) gather(); } $('pause').textContent = paused ? 'Play' : 'Pause'; press('pause', paused); if (fast && !paused) practise(); };
+  $('setup').onclick = () => setUp(!setup);
+  $('l-along').oninput = () => look(+$('l-along').value);
+  canvas.addEventListener('wheel', e => { if (!paused || view === 'story' || !stage.view) return; e.preventDefault(); look(stage.camX + (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) * (e.deltaMode ? 20 : 1) / stage.view.scale); }, { passive: false });
+  $('pause').onclick = () => (setup ? setUp(false) : pause(!paused));
+  function pause(on) { paused = on; looking = false; if (paused) say('Paused. You can still add, move and remove things. Scroll or drag the background to look further along.'); if (!paused) { dropHand(); if (crowd.stale) gather(); } $('pause').textContent = paused ? 'Play' : 'Pause'; press('pause', paused); if (fast && !paused) practise(); };
   $('fixed').onclick = () => { training.setFixed(!training.fixed); if (view === 'crowd') restart(); else startSolo(); };
   $('reset').onclick = () => {
     if (!resetArmed) { resetArmed = performance.now() + 4000; $('reset').textContent = 'Sure?'; return say('Press again and he forgets everything he has learned. Your objects and sliders stay. To keep him, save him first: press "Graph & save".'); }

@@ -131,8 +131,8 @@
       return { rows, cols: Math.ceil(n / rows) };
     }
 
-    _scene(g, w, h, cam, { trials, star: lead, ghosts, dt, level, ahead = 0.25, floorShare = 0.16, floorPx, blend = 1, arrow, hold, plans = [], line }) {
-      const floor = h - (floorPx ? Math.min(floorPx, h * 0.45) : Math.max(h * floorShare, floorShare > 0.1 && h > 380 ? 104 : 30)), scale = Math.min(floor / 2.32, w / 2.2);
+    _scene(g, w, h, cam, { trials, star: lead, ghosts, dt, level, ahead = 0.25, floorShare = 0.16, floorPx, blend = 1, arrow, hold, plans = [], line, zoom = 1 }) {
+      const floor = h - (floorPx ? Math.min(floorPx, h * 0.45) : Math.max(h * floorShare, floorShare > 0.1 && h > 380 ? 104 : 30)), scale = Math.min(floor / 2.32, w / 2.2) * zoom;
       const pose = lead && shown(lead.body.pose(), lead.before, blend), want = hold ? cam.camX : pose ? pose.pelvis.x + ahead : 0.6;
       cam.camX += (want - cam.camX) * (Math.abs(want - cam.camX) > 6 ? 1 : 1 - Math.exp(-dt * 6));
       const camX = cam.camX; cam.view = { camX, scale, floor, w };

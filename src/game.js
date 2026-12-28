@@ -118,7 +118,8 @@
   function draw(dt) {
     const star = view === 'crowd' ? lead : view === 'story' ? race[race.length - 1].trial : solo;
     if (view === 'story') stage.drawLanes({ runners: race.map(r => ({ trial: r.trial, title: r.title, note: laneNote(r.trial) })), dt, level: challenge.level });
-    else stage.draw({ trials: crowd.trials, star, ghosts: view === 'crowd', dt, level: challenge.level, floorPx: 70, blend: paused ? 1 : Math.min(1, owed / STEP), arrow: hand && hand.arrow, hold: !!hand || (paused && looking), plans: [...(view === 'crowd' ? plans() : []), ...ghost()], line: lineNow() });
+    else stage.draw({ trials: crowd.trials, star, ghosts: view === 'crowd', dt, level: challenge.level, floorPx: 70, blend: paused ? 1 : Math.min(1, owed / STEP), arrow: hand && hand.arrow, hold: !!hand || (paused && looking), plans: [...(view === 'crowd' ? plans() : []), ...ghost()], line: lineNow(), zoom: setup ? 0.6 : 1 });
+    $('scroller').hidden = !paused || view === 'story'; if (document.activeElement !== $('l-along') || hand) $('l-along').value = stage.camX;
     $('clear').disabled = !training.items.length && !training.finish; press('fixed', training.fixed);
     if (performance.now() > noteUntil) $('message').hidden = true;
     const { best, story, history, generation } = training;
@@ -218,6 +219,12 @@
   }
   const canvas = $('stage');
   function where(e) { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
+  let setup = false; // setting up a challenge: stopped, zoomed out, everyone waiting at the start line
+  function setUp(on) {
+    if (on) { if (view !== 'crowd') setView('crowd'); if (!paused) pause(true); gather(); setup = true; look(2.5); say('Set up your challenge. Scroll or drag to look along the floor, choose a thing below and tap to place it, drag things to move them. Then press Go.'); }
+    else { setup = false; pause(false); choose('grab'); noteUntil = 0; }
+    $('setup').textContent = setup ? 'Go' : 'Set up'; press('setup', setup); $('pause').hidden = setup;
+  }
   let looking = false; // paused, and you have slid the view along to look at another part of the floor
   const look = x => { looking = true; stage.camX = Math.max(-1, Math.min(15, x)); };
   function moveHand() { // the lab scrolls under your finger, so work out afresh where it is pointing
@@ -231,7 +238,10 @@
   canvas.onpointerdown = e => {
     if (hand || view === 'story' || e.button > 0) return;
     const at = where(e), [x, y] = stage.toLab(...at), slack = e.pointerType === 'touch' ? 0.12 : 0.05;
-    if (KINDS.includes(tool)) return place(tool, x);
+    const thing = paused && view === 'crowd' && KINDS.includes(tool) && pickItem(x, y, slack);
+    if (thing) hand = { kind: 'move', at, id: e.pointerId, item: thing.id, x: thing.x, offset: thing.x - x };
+    else if (KINDS.includes(tool)) { if (!paused) return place(tool, x); hand = { kind: 'look', at, id: e.pointerId, from: at[0], cam: stage.camX, place: tool }; }
+    if (hand) { try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* the pointer has already gone */ } canvas.classList.add('holding'); return; }
     if (training.finish && (tool === 'grab' || tool === 'remove') && Math.abs(x - training.finish) < slack + 0.06 + (y > 1.7 ? 0.35 : 0) && y < 2.05 && !(view === 'crowd' ? pickItem(x, y, slack) : solo.pick(x, y, slack))) {
       if (tool === 'remove') { training.setFinish(null); if (view === 'crowd') restart(); return; }
       hand = { kind: 'move', at, id: e.pointerId, item: 'finish', x: training.finish, offset: training.finish - x };
@@ -270,6 +280,7 @@
   canvas.onpointermove = e => { hover = where(e); if (hand && e.pointerId === hand.id) { hand.at = where(e); if (hand.kind === 'move' || hand.kind === 'look') moveHand(); } };
   canvas.onpointerup = e => {
     if (!hand || e.pointerId !== hand.id) return;
+    if (hand.kind === 'look' && hand.place && Math.abs(where(e)[0] - hand.from) < 6) { const kind = hand.place; look(hand.cam); const [x] = stage.toLab(...hand.at); dropHand(); return place(kind, x); } // a tap, not a drag
     if (hand.kind === 'move') { hand.at = where(e); moveHand(); const { item, x, prop, home } = hand; dropHand(); if (!training.moveItem(item, x)) { say('There is no room there. Leave a gap, and keep clear of the start line.'); if (prop) prop.body.setPosition(home); } if (view === 'crowd') restart(); return; }
     if (hand.kind === 'push') {
       hand.at = where(e); moveHand(); const [x1, y1, x2, y2] = hand.arrow; let ix = (x2 - x1) * 200, iy = (y2 - y1) * 200;
@@ -299,11 +310,11 @@
   function place(kind, x) {
     if (kind === 'finish') {
       if (!training.setFinish(x)) return say('The finish line has to be between 1.5 and 15 metres from the start.');
-      choose('grab'); if (view === 'crowd') restart(); return say(`Finish line at ${training.finish.toFixed(1)} metres. Crossing it on his feet is now worth more than anything else.`);
+      if (!setup) choose('grab'); if (view === 'crowd') restart(); return say(`Finish line at ${training.finish.toFixed(1)} metres. Crossing it on his feet is now worth more than anything else.`);
     }
     if (training.full) return say('Six objects is the most the lab can hold. Remove something first.');
     if (!training.room(kind, x, 0, boxSize)) return say('There is no room there. Leave a gap, and keep clear of the start line.');
-    const item = training.addItem(kind, x, boxSize), how = training.fixed ? ', fixed to the floor' : ''; choose('grab');
+    const item = training.addItem(kind, x, boxSize), how = training.fixed ? ', fixed to the floor' : ''; if (!setup) choose('grab');
     if (view === 'crowd') { restart(); say(`Placed${how}. All fifty now face it.`); }
     else { solo.add(item); say(`Placed${how}. The whole crowd will practise with it too.`); }
   }
@@ -336,6 +347,7 @@
   function say(text, bad) { $('message').hidden = false; $('message').textContent = text; $('message').className = bad ? 'bad' : ''; noteUntil = performance.now() + (bad ? 12000 : 6000); }
   function setView(next) {
     dropHand(); solo = null; looking = false;
+    if (setup && next !== 'crowd') { setup = false; $('setup').textContent = 'Set up'; press('setup', false); $('pause').hidden = false; }
     view = next; owed = 0; noteUntil = 0;
     $('crowd').textContent = view === 'crowd' ? 'Watch the best one' : 'Watch all 50'; press('trained', view === 'trained'); press('life', view === 'story');
     $('lab').classList.toggle('story', view === 'story'); $('unlife').hidden = view !== 'story'; $('sizer').hidden = view === 'story' || tool !== 'box';
@@ -345,7 +357,11 @@
   const toggle = name => () => setView(view === name ? 'crowd' : name);
   $('crowd').onclick = () => setView(view === 'crowd' ? 'best' : 'crowd'); $('trained').onclick = toggle('trained'); $('life').onclick = () => { setView('story'); }; $('unlife').onclick = () => setView('crowd');
   $('trained').hidden = !builtIn;
-  $('pause').onclick = () => { paused = !paused; looking = false; if (paused) say('Paused. You can still add, move and remove things. With Grab, drag the background to look further along.'); if (!paused) { dropHand(); if (crowd.stale) gather(); } $('pause').textContent = paused ? 'Play' : 'Pause'; press('pause', paused); if (fast && !paused) practise(); };
+  $('setup').onclick = () => setUp(!setup);
+  $('l-along').oninput = () => look(+$('l-along').value);
+  canvas.addEventListener('wheel', e => { if (!paused || view === 'story' || !stage.view) return; e.preventDefault(); look(stage.camX + (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) * (e.deltaMode ? 20 : 1) / stage.view.scale); }, { passive: false });
+  $('pause').onclick = () => (setup ? setUp(false) : pause(!paused));
+  function pause(on) { paused = on; looking = false; if (paused) say('Paused. You can still add, move and remove things. Scroll or drag the background to look further along.'); if (!paused) { dropHand(); if (crowd.stale) gather(); } $('pause').textContent = paused ? 'Play' : 'Pause'; press('pause', paused); if (fast && !paused) practise(); };
   $('fixed').onclick = () => { training.setFixed(!training.fixed); if (view === 'crowd') restart(); else startSolo(); };
   $('reset').onclick = () => {
     if (!resetArmed) { resetArmed = performance.now() + 4000; $('reset').textContent = 'Sure?'; return say('Press again and he forgets everything he has learned. Your objects and sliders stay. To keep him, save him first: press "Graph & save".'); }
