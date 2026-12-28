@@ -9,11 +9,11 @@
     stallSeconds: 2.0,        // turn ends if he goes this long without a real step forward
     slideAllowance: 0.4,      // metres he may travel past his last real step before ground stops counting
     fallLean: 1.0, minHipHeight: 0.55, // leaning or sinking further than this is a fall
-    minAirTime: 0.1, minLift: 0.015, minStride: 0.15, maxStride: 0.8, // what counts as a real step
+    minAirTime: 0.1, minLift: 0.015, minStride: 0.15, maxStride: 1.4, // what counts as a real step
     points: { stepMetre: 10, metre: 6, uprightSecond: 0.3, nextStep: 4 }, // nextStep: part credit for a step he has started but not finished
     over: { lift: 10, foot: 10, past: 30 }, // getting over something: foot up to its height, a foot on or beyond it, his whole body past it
     fall: 0.6,                // falling over, or standing still, keeps this much of the score
-    hop: 1, skid: 1,          // mild, fixed marks off for leaping and for skating on his feet
+    skid: 1,                  // mild, fixed marks off for skating on his feet. Running, with both feet off the floor, is fine
     beginnersLetOff: 0.8,     // on the full harness he is let off most of the marks off; standards rise as it loosens
   };
   /* COACH — the sliders on the page, each 0 (don't care) to 1 (care a lot). The basic goal, "move forward, don't fall",
@@ -141,7 +141,6 @@
       const kept = {
         smooth: 1 / (1 + 1.2 * c.energy * this.jerk / Math.max(1, this.ticks) * 10), // jerky commands
         calm: 1 / (1 + (0.02 + 0.1 * c.energy) * c.energy * this.effort / secs),                 // thrashing about
-        grounded: 1 / (1 + k.hop * this.flight / secs),             // hopping or leaping
         gripped: 1 / (1 + k.skid * this.slid / secs),                 // feet skating on the floor
         posture: 1 - c.upright * (1 - Math.max(0.1, Math.min(1, this.upright / secs)) ** strict(c.upright)),      // stooping
         tall: 1 - c.upright * (1 - Math.max(0.2, Math.min(1, this.tall / secs))),            // creeping along in a crouch
