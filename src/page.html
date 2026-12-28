@@ -34,6 +34,7 @@
   #tip { position: absolute; top: -8px; transform: translateX(-50%); width: 176px; text-align: center; background: var(--ink); color: #fff; font-size: 12.5px; padding: 5px 8px; border-radius: 8px; pointer-events: none; }
   /* The tools have a strip of their own below the lab, so they never cover the floor. */
   #zoom { position: absolute; right: 14px; bottom: calc(100% + 6px); display: flex; align-items: center; background: #fff; border: 1px solid #a3a8b3; border-radius: 99px; font-size: 13px; } #zoom button { min-height: 34px; padding: 0 13px; font-size: 19px; } #zoom span { min-width: 38px; text-align: center; } #zoom #z-fit { font-size: 13px; }
+  #groups { width: 100%; border-collapse: collapse; font-size: 13px; color: var(--soft); font-variant-numeric: tabular-nums; margin-bottom: 8px; } #groups tr:first-child { color: var(--ink); font-weight: 600; } #groups td { padding: 2px 0; } #groups td:last-child { text-align: right; }
   #strip { position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); display: flex; gap: 8px; } #scroller, #sizer { display: flex; align-items: center; gap: 10px; background: #fff; border: 1px solid #a3a8b3; border-radius: 99px; padding: 4px 16px; white-space: nowrap; } #sizer input { width: 150px; margin: 0; } #scroller input { width: 260px; margin: 0; } #sizer b { min-width: 46px; }
   .tools { position: relative; display: flex; justify-content: center; gap: 4px; padding: 7px 6px max(7px, env(safe-area-inset-bottom)); background: #fff; border-top: 1px solid #a3a8b3; } .tools button { min-height: 42px; padding: 8px 16px; }
   .story .over, .story ~ .tools > :not(#unlife) { display: none; } [hidden] { display: none !important; }
@@ -61,7 +62,7 @@
     <p id="message" role="status" hidden></p>
     <div class="panels">
     <section class="panel" id="progress" aria-label="Progress" hidden>
-      <h2 id="gen"></h2><p id="latest" class="strong"></p><p id="before"></p><p id="caption"></p>
+      <h2 id="gen"></h2><p id="latest" class="strong"></p><div id="before" hidden><h2>Groups before</h2><table id="groups"></table></div><p id="caption"></p>
       <div class="track"><div id="gauge"></div></div><p id="held" class="strong"></p>
       <div id="lessons" hidden><h2>Learning to handle</h2></div>
       <h2>Discoveries</h2><ul id="finds"></ul>

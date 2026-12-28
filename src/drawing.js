@@ -135,7 +135,7 @@
       const floor = h - (floorPx ? Math.min(floorPx, h * 0.45) : Math.max(h * floorShare, floorShare > 0.1 && h > 380 ? 104 : 30)), base = Math.min(floor / 2.32, w / 2.2), scale = base * zoom;
       const pose = lead && shown(lead.body.pose(), lead.before, blend), half = w / 2 / scale;
       // If the whole track fits on the screen, the camera stands still. Otherwise it follows him.
-      const middle = track && (track[0] + track[1]) / 2, still = track && 2 * half >= (track[1] - track[0]) * 0.99 && (!pose || Math.abs(pose.pelvis.x - middle) < half - 0.3);
+      const middle = track && (track[0] + track[1]) / 2, still = track && 2 * half >= (track[1] - track[0]) * 0.99;
       const want = hold ? cam.camX : still ? middle : pose ? pose.pelvis.x + ahead : 0.6;
       cam.camX += (want - cam.camX) * (Math.abs(want - cam.camX) > 6 ? 1 : 1 - Math.exp(-dt * 6));
       const camX = cam.camX; cam.view = { camX, scale, floor, w, base };

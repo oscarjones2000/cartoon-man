@@ -19,7 +19,7 @@
   function begin(saved) {
     const old = training, coach = old && old.coach, world = old && old.world; training = new CM.Training(newSeed(), challenge);
     if (saved) training.restore(saved); else if (coach) { training.coach = Object.assign({}, coach); training.world = Object.assign({}, world); training.fixed = old.fixed; training.items = old.items; training.finish = old.finish; } // the lab stays as you set it up
-    race = null; watched = null; habit = {}; habitWas = {}; setView('crowd'); gather(); if (saved && training.finish && stage.view) { zooms[0] = Math.max(LEAST, Math.min(zooms[0], fitZoom())); showZoom(); } showCoach(); showLab(); shownFinds = -1;
+    race = null; watched = null; groups = []; habit = {}; habitWas = {}; setView('crowd'); gather(); if (saved && training.finish && stage.view) { zooms[0] = Math.max(LEAST, Math.min(zooms[0], fitZoom())); showZoom(); } showCoach(); showLab(); shownFinds = -1;
     if (fast && !paused) practise();
   }
   function gather() { // put the current generation on screen
@@ -29,7 +29,7 @@
     crowd.skipped = watched ? Math.max(0, crowd.generation - watched.generation - 1) : 0;
   }
   /* The panel on the left describes the fifty ON SCREEN and nothing else, however far ahead the background practice is. */
-  let watched = null; // how the previous fifty on screen got on
+  let watched = null, groups = []; // how the previous fifty on screen got on, and the few groups before them
   function tally() {
     const s = crowd.trials.map(t => t.scorer), n = f => s.filter(f).length, line = !!(crowd.course && crowd.course.finish), far = Math.max(...s.map(q => q.distance)), across = s.filter(q => q.crossed);
     return { generation: crowd.generation, line, going: n(q => !q.finished), made: n(q => (line ? q.crossed : q.ending === 'finished')), out: n(q => q.finished && !(line ? q.crossed : q.ending === 'finished')),
@@ -52,13 +52,14 @@
       else if ((t.flop = (t.flop || 0) + 1) < 150) t.step(); // let him finish collapsing
     }
     if (running) return;
-    watched = tally(); readHabits();
+    // Everyone is done. Leave the result up for a few seconds before the next fifty line up.
+    if (crowd.rest) { if ((crowd.rest += 1 / tempo) > (fast ? 480 : 180)) gather(); return; }
+    crowd.rest = 1; watched = tally(); groups.push(watched); if (groups.length > 6) groups.shift(); readHabits();
     // What you just watched IS the training, unless the background helpers have already moved on.
     if (!busy && crowd.training === training && crowd.generation === training.generation) {
       const results = crowd.trials.map(t => t.scorer.result());
       training.absorb(results, training.checks(results).map(j => CM.runJob(j, challenge))); progressed();
     }
-    gather();
   }
   function chooseLead() {
     let far = null; for (const t of crowd.trials) if (!t.done && (!far || t.scorer.distance > far.scorer.distance)) far = t;
@@ -152,14 +153,19 @@
 
   /* ---------- What is happening ---------- */
   const put = (id, text) => { if ($(id).textContent !== text) $(id).textContent = text; };
+  let shownGroups = null;
   function news() {
     const finds = training.finds.filter(f => view !== 'crowd' || f.generation <= crowd.generation), all = view === 'crowd', t = tally(), help = all ? lead.body.help : 0;
     put('p-progress', all ? `Progress: gen ${crowd.generation}` : 'Progress'); meters();
     if ($('progress').hidden) return;
     const did = q => `${q.made} ${q.line ? 'crossed the line' : 'lasted the whole turn'}`;
-    put('gen', all ? `Generation ${crowd.generation}, on screen now` : view === 'trained' ? 'The trained dummy' : 'Your best walker'); put('caption', caption());
-    put('latest', all ? `${did(t)}, ${t.out} fell or got stuck, ${t.going} still going. Furthest: No. ${t.who}, ${t.far.toFixed(1)} m.` : solo ? `This walk: ${Math.max(0, solo.sense.hipX - solo.startX).toFixed(1)} m so far.` : '');
-    put('before', all && watched ? `The 50 before (gen ${watched.generation}): ${did(watched)}, furthest ${watched.far.toFixed(1)} m.` : '');
+    put('gen', all ? `Generation ${crowd.generation}: ${crowd.rest ? 'final result' : 'on screen now'}` : view === 'trained' ? 'The trained dummy' : 'Your best walker'); put('caption', caption());
+    put('latest', all ? `${did(t)}, ${t.out} fell or got stuck${t.going ? `, ${t.going} still going` : ''}. Furthest: No. ${t.who}, ${t.far.toFixed(1)} m.` : solo ? `This walk: ${Math.max(0, solo.sense.hipX - solo.startX).toFixed(1)} m so far.` : '');
+    const old = all ? groups.filter(q => !crowd.rest || q !== watched).slice(-5).reverse() : [], text = old.map(q => `Gen ${q.generation}|${q.made} ${q.line ? 'crossed' : 'lasted'}|${q.far.toFixed(1)} m`).join('\n');
+    if (text !== shownGroups) { // the last few groups, newest first
+      shownGroups = text; $('before').hidden = !text;
+      $('groups').replaceChildren(...text.split('\n').map(l => { const tr = document.createElement('tr'); for (const c of l.split('|')) { const td = document.createElement('td'); td.textContent = c; tr.append(td); } return tr; }));
+    }
     $('gauge').style.width = help * 100 + '%'; put('held', help > 0 ? `Harness ${percent(help)}` : 'No harness');
     lessons(all && t);
     const key = finds.length + ' ' + all; if (shownFinds === key) return; shownFinds = key;
@@ -229,7 +235,7 @@
   /* Everyone back to the start line, so all meet the change together. While paused the picture stays frozen: the change
      shows at once, and they line up again when you press Play. */
   function restart() {
-    watched = null; crowd.shoves = []; if (!paused) return gather();
+    watched = null; groups = []; crowd.shoves = []; if (!paused) return gather();
     crowd.stale = true; const b = lead.body;
     for (const p of [...b.props]) b.world.destroyBody(p.body);
     b.props.length = 0; if (b.ramps) b.ramps.length = 0;
