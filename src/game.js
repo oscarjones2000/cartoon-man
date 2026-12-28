@@ -19,7 +19,7 @@
   function begin(saved) {
     const old = training, coach = old && old.coach, world = old && old.world; training = new CM.Training(newSeed(), challenge);
     if (saved) training.restore(saved); else if (coach) { training.coach = Object.assign({}, coach); training.world = Object.assign({}, world); training.fixed = old.fixed; training.items = old.items; training.finish = old.finish; } // the lab stays as you set it up
-    race = null; setView('crowd'); gather(); showCoach(); showLab(); shownFinds = -1;
+    race = null; setView('crowd'); gather(); if (saved && training.finish && stage.view) { zooms[0] = Math.max(LEAST, Math.min(zooms[0], fitZoom())); showZoom(); } showCoach(); showLab(); shownFinds = -1;
     if (fast && !paused) practise();
   }
   function gather() { // put the current generation on screen
@@ -95,7 +95,7 @@
         const star = view === 'crowd' ? lead : solo;
         if (view !== 'story' && star) { star.before = slow ? star.body.pose() : null; if (star.props) for (const p of star.props) p.before = slow ? D.placeOf(p.body) : null; }
         if (view === 'story') raceTick();
-        else if (view !== 'crowd') { moveHand(); solo.step(); if (solo.rest > 2.5 || solo.sense.hipX > 385 || solo.sense.hipX < -55) startSolo(); }
+        else if (view !== 'crowd') { moveHand(); solo.step(); if (solo.rest > 2.5 || solo.sense.hipX > (training.finish && !hand ? training.finish + 1.2 : 385) || solo.sense.hipX < -55) startSolo(); }
         if (view === 'crowd' || !fast) crowdTick(); // unseen attempts need not be drawn or repeated while the helpers work
         if (performance.now() > until) { owed = 0; break; }
       }
@@ -118,7 +118,7 @@
   function draw(dt) {
     const star = view === 'crowd' ? lead : view === 'story' ? race[race.length - 1].trial : solo;
     if (view === 'story') stage.drawLanes({ runners: race.map(r => ({ trial: r.trial, title: r.title, note: laneNote(r.trial) })), dt, level: challenge.level });
-    else stage.draw({ trials: crowd.trials, star, ghosts: view === 'crowd', dt, level: challenge.level, floorPx: 70, blend: paused ? 1 : Math.min(1, owed / STEP), arrow: hand && hand.arrow, hold: !!hand || (paused && looking), plans: [...(view === 'crowd' ? plans() : []), ...ghost()], line: lineNow(), zoom: zooms[setup ? 1 : 0] });
+    else stage.draw({ trials: crowd.trials, star, ghosts: view === 'crowd', dt, level: challenge.level, floorPx: 70, blend: paused ? 1 : Math.min(1, owed / STEP), arrow: hand && hand.arrow, hold: !!hand || (paused && looking), plans: [...(view === 'crowd' ? plans() : []), ...ghost()], line: lineNow(), zoom: zooms[setup ? 1 : 0], track: track() });
     $('scroller').hidden = !paused || view === 'story'; if (document.activeElement !== $('l-along') || hand) $('l-along').value = stage.camX;
     $('clear').disabled = !training.items.length && !training.finish; press('fixed', training.fixed);
     if (performance.now() > noteUntil) $('message').hidden = true;
@@ -219,10 +219,13 @@
   }
   const canvas = $('stage');
   function where(e) { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
-  /* Zoom: one setting for watching, one for setting up. 1 = close up, 0.25 = nearly the whole 15 metres on a laptop. */
-  const zooms = [1, 0.6];
-  function zoomTo(z) { zooms[setup ? 1 : 0] = Math.max(0.25, Math.min(1, z)); showZoom(); }
-  const zoomNow = () => zooms[setup ? 1 : 0], showZoom = () => { put('v-zoom', Math.round(zoomNow() * 100) + '%'); $('z-out').disabled = zoomNow() <= 0.25; $('z-in').disabled = zoomNow() >= 1; };
+  /* Zoom: one setting for watching, one for setting up. 1 = close up. */
+  const zooms = [1, 0.6], LEAST = 0.12;
+  /* From just behind the start to just past the finish. With no line, a good walker covers about 16 metres in his turn. */
+  const track = () => (training.finish ? [-1, training.finish + 1.5] : view === 'crowd' ? [-1, 17] : null);
+  const fitZoom = () => { const t = track() || [-1, 17]; return stage.view ? stage.view.w / (t[1] - t[0]) / stage.view.base : 1; };
+  function zoomTo(z) { zooms[setup ? 1 : 0] = Math.max(LEAST, Math.min(1, z)); showZoom(); }
+  const zoomNow = () => zooms[setup ? 1 : 0], showZoom = () => { put('v-zoom', Math.round(zoomNow() * 100) + '%'); $('z-out').disabled = zoomNow() <= LEAST; $('z-in').disabled = zoomNow() >= 1; };
   let setup = false; // setting up a challenge: stopped, zoomed out, everyone waiting at the start line
   function setUp(on) {
     if (on) { if (view !== 'crowd') setView('crowd'); if (!paused) pause(true); gather(); setup = true; look(2.5); say('Set up your challenge. Scroll or drag to look along the floor, choose a thing below and tap to place it, drag things to move them. Then press Go.'); }
@@ -285,7 +288,7 @@
   canvas.onpointerup = e => {
     if (!hand || e.pointerId !== hand.id) return;
     if (hand.kind === 'look' && hand.place && Math.abs(where(e)[0] - hand.from) < 6) { const kind = hand.place; look(hand.cam); const [x] = stage.toLab(...hand.at); dropHand(); return place(kind, x); } // a tap, not a drag
-    if (hand.kind === 'move') { hand.at = where(e); moveHand(); const { item, x, prop, home } = hand; dropHand(); if (!training.moveItem(item, x)) { say('There is no room there. Leave a gap, and keep clear of the start line.'); if (prop) prop.body.setPosition(home); } if (view === 'crowd') restart(); return; }
+    if (hand.kind === 'move') { hand.at = where(e); moveHand(); const { item, x, prop, home } = hand; dropHand(); if (training.moveItem(item, x)) { if (item === 'finish') { zooms[0] = Math.max(LEAST, Math.min(zooms[0], fitZoom())); showZoom(); } } else { say('There is no room there. Leave a gap, and keep clear of the start line.'); if (prop) prop.body.setPosition(home); } if (view === 'crowd') restart(); return; }
     if (hand.kind === 'push') {
       hand.at = where(e); moveHand(); const [x1, y1, x2, y2] = hand.arrow; let ix = (x2 - x1) * 200, iy = (y2 - y1) * 200;
       if (Math.hypot(ix, iy) < 12) { ix = x1 < hand.hit.body.getWorldCenter().x ? 60 : -60; iy = 0; } // a quick tap: a nudge away from the side you tapped
@@ -314,6 +317,7 @@
   function place(kind, x) {
     if (kind === 'finish') {
       if (!training.setFinish(x)) return say('The finish line has to be between 1.5 and 15 metres from the start.');
+      zooms[0] = Math.max(LEAST, Math.min(zooms[0], fitZoom())); showZoom(); // the whole track in view, so the camera can stand still
       if (!setup) choose('grab'); if (view === 'crowd') restart(); return say(`Finish line at ${training.finish.toFixed(1)} metres. Crossing it on his feet is now worth more than anything else.`);
     }
     if (training.full) return say('Six objects is the most the lab can hold. Remove something first.');
@@ -363,6 +367,7 @@
   $('trained').hidden = !builtIn;
   $('setup').onclick = () => setUp(!setup);
   $('l-along').oninput = () => look(+$('l-along').value);
+  $('z-fit').onclick = () => { looking = false; zoomTo(fitZoom()); if (setup) { const t = track(); look((t[0] + t[1]) / 2); } };
   $('z-out').onclick = () => zoomTo(zoomNow() / 1.25); $('z-in').onclick = () => zoomTo(zoomNow() * 1.25); showZoom();
   let pinch = 1; // Safari reports a trackpad pinch in its own way
   canvas.addEventListener('gesturestart', e => { e.preventDefault(); pinch = zoomNow(); }); canvas.addEventListener('gesturechange', e => { e.preventDefault(); if (view !== 'story') zoomTo(pinch * e.scale); });
