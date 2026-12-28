@@ -2,7 +2,7 @@
 
 **To open:** download `index.html` and double-click it. Nothing to install, and no internet needed.
 
-The front door offers **Play** (four levels with the Professor; in the first you pick which dummies carry on) and **Sandbox** (the full lab). They keep separate dummies.
+The front door offers **Play** (four levels with the Professor; in the first you pick which dummies carry on, in the rest you test an idea on one of two identical teams) and **Sandbox** (the full lab). They keep separate dummies.
 
 He starts from nothing every time you open it, and you watch fifty beginners at once try, fall and improve.
 The sliders under **Coach** change what earns points, and he adapts while you watch.

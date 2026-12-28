@@ -52,7 +52,7 @@
   .art { opacity: .5; } .prof .prof-art, .dummy .dummy-art, #door .prof-art { opacity: 1; } .prof .tash, .dummy .jaw { animation: chat .26s ease-in-out infinite alternate; } @keyframes chat { to { transform: translateY(3px); } } @media (prefers-reduced-motion: reduce) { .prof .tash, .dummy .jaw { animation: none; } }
   .step { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 7px; min-width: 0; } .step h2, .step p { margin: 0; } .step h2 { font-size: 20px; line-height: 1.25; } .step p { color: var(--soft); font-size: 14.5px; }
   .guess { display: flex; align-items: center; gap: 14px; } .guess input { flex: 1; height: 34px; accent-color: #c98a00; min-width: 0; } #g-count { font-size: 34px; font-weight: 700; min-width: 48px; text-align: right; font-variant-numeric: tabular-nums; }
-  .big { align-self: flex-start; background: var(--yellow); border: 2px solid var(--ink); font-size: 18px; min-height: 46px; padding: 6px 24px; border-radius: 99px; } .big:hover:not(:disabled) { background: #f2d472; } #g-pick { color: var(--ink) !important; font-weight: 600; } #g-advice { display: flex; flex-wrap: wrap; gap: 8px; } #g-advice button { border: 2px solid var(--ink); font-size: 15.5px; min-height: 44px; padding: 5px 16px; background: #fff; } #g-advice button:hover:not(:disabled) { background: var(--yellow); } #g-advice button:disabled { border-color: #a3a8b3; }
+  .big { align-self: flex-start; background: var(--yellow); border: 2px solid var(--ink); font-size: 18px; min-height: 46px; padding: 6px 24px; border-radius: 99px; } .big:hover:not(:disabled) { background: #f2d472; } #g-teams { position: absolute; inset: 0; display: grid; grid-template-rows: 1fr 1fr; pointer-events: none; } #g-teams div { padding: 8px 14px; } #g-teams div + div { border-top: 2px solid var(--ink); } #g-teams b { display: block; font-size: 19px; } #g-teams span { font-size: 15px; font-weight: 600; color: #4d525e; } .opts { display: flex; flex-wrap: wrap; gap: 8px; } .opts button { border: 2px solid var(--ink); font-size: 15.5px; min-height: 44px; padding: 5px 16px; background: #fff; } .opts button:hover:not(:disabled) { background: var(--yellow); } .opts button:disabled { border-color: #a3a8b3; }
   @media (max-width: 760px) { #g-lanes { grid-template-columns: 1fr 1fr; } #g-lanes b { font-size: 18px; left: 8px; top: 3px; } #g-lanes span { left: 26px; top: 6px; font-size: 11.5px; } #g-lanes i { top: 22px; right: 4px; font-size: 11px; } .again { top: auto; bottom: 1px; right: 4px; min-height: 24px; padding: 1px 8px; font-size: 11.5px; } #g-desk { flex-direction: column; gap: 10px; padding: 10px 12px; } #g-talk, .step { flex: none; } #g-talk .prof-art { width: 82px; } #g-talk .dummy-art { width: 46px; } #g-line { font-size: 15.5px; } #g-bubble { min-height: 112px; padding: 8px 12px; } .step { min-height: 138px; } #g-top { gap: 2px 12px; padding: 7px 10px; font-size: 13px; } }
   @media (max-width: 620px) { .over { padding: 10px 10px 0; gap: 6px; } h1 { font-size: 20px; } .title p { font-size: 13px; } .bar { font-size: 12.5px; } .bar button { padding: 4px 9px; min-height: 32px; } .tools { gap: 0; font-size: 14px; justify-content: space-around; } .tools button { padding: 8px 5px; } #scroller:has(+ #sizer:not([hidden])) { display: none; } #scroller input { width: 200px; } #sizer { gap: 5px; padding: 4px 10px; font-size: 12.5px; } #sizer input { width: 70px; } #sizer b { min-width: 0; } #zoom { right: 10px; bottom: calc(100% + 82px); } .panel { width: 100%; } }
 </style>
@@ -137,16 +137,17 @@
 <section id="play" aria-label="Play" hidden>
   <div id="g-top"><b id="g-name"></b><span id="g-stars" role="img"></span><span id="g-round"></span><span id="g-gen"></span><span id="g-cable"></span><span id="g-score"></span>
     <span class="right"><span id="g-levels" role="group" aria-label="Levels"></span><button id="g-mute"></button><button id="g-again">Start again</button><button id="g-exit">Home</button></span></div>
-  <div class="view"><canvas id="g-stage" role="img" aria-label="Crash test dummies trying to walk to a flag"></canvas><div id="g-lanes" role="group" aria-label="The eight dummies" hidden></div></div>
+  <div class="view"><canvas id="g-stage" role="img" aria-label="Crash test dummies trying to walk to a flag"></canvas><div id="g-lanes" role="group" aria-label="The eight dummies" hidden></div><div id="g-teams" hidden><div><b></b><span></span></div><div><b></b><span></span></div></div></div>
   <div id="g-desk">
     <div id="g-talk"><svg class="art prof-art" viewBox="0 0 200 210" role="img" aria-label="The Professor, a crash test dummy with wild white hair, a moustache and a lab coat"><g stroke="#1c1c1e" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round"><path d="M22 208q2-48 48-54h60q46 6 48 54z" fill="#fff"/><path d="M78 154l22 26 22-26z" fill="#e9c450"/><path d="M78 154l22 26-16 16-20-38zM122 154l-22 26 16 16 20-38z" fill="#fff"/><path d="M52 92Q28 100 24 82 6 80 17 63 2 48 23 42 20 21 43 26 48 5 68 16 84-2 101 12 120-2 133 16 153 6 158 27 180 22 177 43 198 49 184 64 194 80 176 83 172 101 148 92z" fill="#fff"/><path d="M52 78q0-46 48-46t48 46v32q0 48-48 48t-48-48z" fill="#e9c450"/><path d="M62 56q12-8 24-1M114 51q12-7 24 3" fill="none" stroke="#1c1c1e" stroke-width="9"/><path d="M62 56q12-8 24-1M114 51q12-7 24 3" fill="none" stroke="#fff" stroke-width="4"/><g transform="rotate(-6 100 78)"><circle cx="78" cy="78" r="17" fill="#fff"/><circle cx="123" cy="78" r="17" fill="#fff"/><path d="M95 76q5-5 11 0M61 74l-9-4M140 74l9-4" fill="none"/></g><path d="M69 74h18M114 70h18" stroke-width="4"/><circle cx="100" cy="100" r="9" fill="#e9c450"/><path d="M91 142q9-4 18 0" fill="none"/><path class="tash" d="M100 112q-14-11-30 0-10 8-20 3 6 20 28 18 15-1 22-11 7 10 22 11 22 2 28-18-10 5-20-3-16-11-30 0z" fill="#fff"/></g><circle cx="78" cy="83" r="4.5" fill="#1c1c1e"/><circle cx="123" cy="78" r="4.5" fill="#1c1c1e"/><use href="#quarter" x="90" y="35" width="20" height="20"/><path d="M142 184h20" stroke="#1c1c1e" stroke-width="4"/><path d="M147 184v-13M155 184v-10" stroke="#2b6fd6" stroke-width="4.5" stroke-linecap="round"/></svg><div id="g-bubble"><span id="g-who"></span><button id="g-next" hidden>Next</button><p id="g-line" aria-live="polite"></p></div>
       <svg class="art dummy-art" viewBox="0 0 80 120" role="img" aria-label="Dummy"><g stroke="#1c1c1e" stroke-width="4" stroke-linejoin="round"><path d="M22 118V98q18-12 36 0v20" fill="#e9c450"/><rect x="33" y="80" width="14" height="22" fill="#2c2d33"/><rect x="12" y="14" width="56" height="70" rx="27" fill="#e9c450"/></g><circle cx="30" cy="44" r="4" fill="#1c1c1e"/><circle cx="52" cy="44" r="4" fill="#1c1c1e"/><path d="M23 35h13M45 35h13" stroke="#1c1c1e" stroke-width="3.5" stroke-linecap="round"/><g class="jaw"><path d="M31 66h20" stroke="#1c1c1e" stroke-width="4" stroke-linecap="round"/></g><use href="#quarter" x="33" y="15" width="16" height="16"/></svg></div>
     <div class="step" id="g-pen" hidden><h2 id="p-head"></h2><p id="p-text"></p><div class="acts"><button class="big" id="p-go"></button><button class="big plain" id="p-up"></button><button class="big plain" id="p-replay">▶ Replay all eight</button><button class="big plain" id="p-new">Try a different dummy</button><button class="big plain" id="p-auto">Let the Professor do 25 rounds</button></div></div>
     <div class="step" id="g-solo" hidden><h2 id="s-head"></h2><p id="s-text"></p><div class="acts"><button class="big plain" id="s-keep"></button><button class="big plain" id="s-again">▶ Again</button><button class="big plain" id="s-slow">▶ Slow motion</button><button class="big plain" id="s-next">Next dummy</button><button class="big" id="s-back">Back to all eight</button></div></div>
-    <div class="step" id="g-guess"><h2>How many of the 50 will reach the flag?</h2><div class="guess"><input id="g-slide" type="range" min="0" max="50" value="25" aria-label="Your guess"><span id="g-count"></span></div><p id="g-hint"></p><button class="big" id="g-go">Send them off</button></div>
-    <div class="step" id="g-watch" hidden><h2 id="g-live" ></h2><p>The yellow one is in front. The grey ones are the other 49.</p></div>
-    <div class="step" id="g-result" hidden><h2 id="g-made"></h2><p id="g-off"></p><p id="g-effect"></p><button class="big" id="g-up" hidden></button><p id="g-pick"></p><div id="g-advice"><button data-advice="speed">Go faster</button><button data-advice="knees">Lift your knees</button><button data-advice="upright">Stand up tall</button><button data-advice="none">Leave him alone</button></div></div>
-    <div class="step" id="g-practise" hidden><h2>They are practising</h2><div class="track"><div id="g-bar"></div></div><p id="g-done"></p></div>
+    <div class="step" id="g-idea"><button class="big" id="g-up" hidden></button><h2>What might help him?</h2><p>Pick one idea. Half of them will try it, half will not.</p><div class="opts" id="g-ideas"></div></div>
+    <div class="step" id="g-bet" hidden><h2>Place your bet. Which team does better?</h2><div class="opts" id="g-bets"><button data-bet="idea" id="b-idea"></button><button data-bet="none">The team left alone</button><button data-bet="same">Too close to call</button></div></div>
+    <div class="step" id="g-race" hidden><h2>They are off</h2><p>The yellow one is his team's leader. The grey ones are the rest.</p></div>
+    <div class="step" id="g-verdict" hidden><h2 id="v-head"></h2><p id="v-bet"></p><p id="v-did"></p><div class="opts"><button id="k-idea"></button><button id="k-none">Keep the team left alone</button><button id="v-again">▶ Watch it again</button></div></div>
+    <div class="step" id="g-practise" hidden><h2>Both teams are practising</h2><div class="track"><div id="g-bar"></div></div><p id="g-done"></p></div>
   </div>
 </section>
 <script type="application/json" id="knock-data">[0.002,0.092,-0.132,0.152,0.191,-0.399,-0.176,-0.126,0.217,0.41,0.241,-0.154,0.408,0.004,0.199,-0.158,0.203,-0.107,0.071,0.022,-0.02,-0.126,0.209,-0.048,-0.305,0.103,0.102,-0.012,0.276,0.128,0.313,-0.154,-0.037,0.275,-0.174,-0.079,-0.187,-0.329,0.096,0.052,-0.027,-0.036,-0.053,0.229,0.035,0.082,-0.078,0.261,-0.043,-0.389,-0.099,0.147,-0.316,-0.083,-0.162,0.114,0.365,0.042,0.075,0.029,-0.189,0.196,0.026,-0.086,-0.11,0.078,-0.068,0.085,0.22,-0.014,0.182,0.112,-0.354,0.356,0.238,0.109,-0.14,-0.664,-0.001,0.049,-0.32,-0.606,0.552,-0.098,0.062,0.078,-0.441,-0.07,-0.114,-0.243,-0.178,0.212,-0.046,0.086,0.055,0.323,0.386,0.095,0.205,-0.014,-0.151,0.029,0.554,-0.116,0.325,0.034,-0.225,-0.055,-0.121,0.013,-0.294,-0.126,0.134,0.073,0.238,-0.024,-0.162,0.1,-0.091,-0.409,-0.129,-0.096,0.033,-0.208,0.218,0.312,0.136,0.26,-0.021,0.161,0.148,0.239,0.137,-0.28,-0.048,-0.071,0.057,0.084,0.074,-0.143,-0.068,-0.029,-0.447,0.186,-0.039,-0.047,-0.136,0.252,0.041,-0.05,-0.221,0.344,0.24,0.074,-0.131,-0.173,0.057,-0.344,-0.529,-0.001,0.121,-0.074,-0.159,0.125,0.149,-0.17,-0.12,-0.049,-0.261,0.161,-0.401,-0.182,0.064,-0.106,-0.011,0.273,0.299,0.227,-0.02,0.158,-0.499,0.076,0.006,-0.148,-0.206,0.045,-0.068,0.333,-0.145,0.209,0.093,-0.407,-0.188,0.158,-0.228,-0.115,-0.161,-0.034,-0.083,-0.154,0.186,0.373,-0.152,0.115,-0.104,-0.095,-0.114,-0.293,-0.123,-0.128,-0.055,0.216,-0.036,0.062,0.081,-0.259,0.201,-0.104,0.221,-0.088,0.201,-0.089,-0.133,-0.228,-0.126,-0.135,0.033,0.04,0.105,-0.043,0.448,-0.375,-0.088,-0.403,-0.256,0.38,-0.133,-0.089,-0.101,-0.178,0.192,0.038,-0.047,-0.137,-0.217,0.167,-0.489,-0.1,-0.061,-0.508,0.198,0.155,0.122,0.178,0.154,0.198,-0.334,0.159,0.128,0.436,-0.07,0.15,0.005,0.01,0.145,0.051,-0.113,0.474,-0.036,-0.218,-0.202,-0.111,-0.141,-0.106,-0.078,0.024,-0.144,0.321,-0.407,0.129,0.309,-0.194,-0.143,-0.023,-0.283,0.081,0.104,0.104,-0.038,0.157,0.207,-0.0,0.04,0.035,-0.016,0.063,-0.429,0.099,0.384,0.094,-0.159,0.138,0.014,-0.056,0.183,0.106,0.142,-0.339,-0.141,-0.208,0.193,0.481,-0.07,-0.113,-0.25,-0.059,-0.062,0.16,0.028,0.034,-0.427,-0.175,0.081,-0.352,0.224,0.577,0.175,0.061,-0.347,0.081,0.51,0.042,0.202,-0.01,-0.141,0.141,-0.207,0.043,-0.015,0.186,0.378,-0.182,-0.214,-0.437,-0.104,0.121,0.613,0.211,-0.069,0.151,-0.076,0.146,0.159,-0.084,-0.096,-0.203,-0.125,-0.0,0.335,-0.043,-0.016,-0.032,-0.052,-0.105,-0.001,-0.02,-0.19,0.02,0.155,-0.176,-0.264,-0.055,-0.265,-0.058,0.046,-0.135,-0.032,-0.159,0.005,0.127,-0.255,0.18,-0.019,-0.483,0.083,0.114,-0.613,-0.18,0.235,0.045,0.26,-0.013,0.094,0.055,-0.26,-0.153,-0.097,-0.235,0.051,-0.304]</script>
@@ -1535,12 +1536,12 @@ globalThis.CM = { planck: globalThis.planck };
       });
     }
     /* Pens: everyone in a lane of his own, with a camera that never moves. */
-    drawPens({ trials, cols, dt, level, track, finish }) {
+    drawPens({ trials, packs, cols, dt, level, track, finish }) {
       const { g, w, h } = fit(this.canvas), rows = Math.ceil(trials.length / cols), lw = w / cols, lh = h / rows, floorPx = Math.min(30, lh * 0.2);
       trials.forEach((t, i) => {
         const cam = { camX: (track[0] + track[1]) / 2 }, base = Math.min((lh - floorPx) / 2.32, lw / 2.2);
         g.save(); g.translate((i % cols) * lw, Math.floor(i / cols) * lh); g.beginPath(); g.rect(0, 0, lw, lh); g.clip();
-        this._scene(g, lw, lh, cam, { trials: [], star: t, ghosts: false, dt, level, floorPx, track, line: { x: finish }, zoom: Math.min(1, lw / (track[1] - track[0]) / base) });
+        this._scene(g, lw, lh, cam, { trials: packs ? packs[i] : [], star: t, ghosts: !!packs, dt, level, floorPx, track, line: { x: finish }, zoom: Math.min(1, lw / (track[1] - track[0]) / base) });
         g.restore();
       });
     }
@@ -2095,26 +2096,27 @@ globalThis.CM = { planck: globalThis.planck };
   CM.Lines = {
     welcome: [[P('Ah. A visitor. I am the Professor. This is Dummy. He could walk, until Tuesday, when he had a small knock on the head.'), D('A wall. It was a wall.'),
       P('Here are eight of him. Watch them go, then choose the best. I make the next eight from the ones you keep. That is your whole job. Do not let it go to your head. Look what happened to his.')]],
-    back: [[P('You came back. Voluntarily. How unusual.'), D('He practised his surprised face for that.'), P('How many will reach the flag this time?')]],
-    ask: [[P('Right. Fifty dummies, one flag. How many will make it?')], [P('Your prediction, please. Scientists call it a hypothesis. It means a guess in a lab coat.')], [P('How many this time? Do take your time. I have only been here since Tuesday.')],
-      [D('Please guess a high number. For morale.'), P('Guess honestly. Morale is not my department.')], [P('Another round. How many will reach the flag? Look at the last score. It is called evidence, and it is free.')]],
+    back: [[P('You came back. Voluntarily. How unusual.'), D('He practised his surprised face for that.'), P('What shall we test today?')]],
     go: [[D('Here we go. Again.')], [D('I have a good feeling about this. I have been wrong before.')], [D('Left leg, then the other one. How hard can it be?')], [D('Tell my mother I was brave. I do not have a mother. Tell the toaster.')], [D('Has anyone checked the floor? It keeps hitting me.')]],
     none: [[D('Floor. We meet again.'), P('Zero. A perfect score, if one is collecting zeros.')], [P('Not one. Still, a very tidy row of failures.'), D('Thank you. We rehearsed.')], [P('Nobody reached the flag. The flag is thrilled. It likes the quiet.')]],
     few: [[P('A few of them made it. I am almost moved. Almost.'), D('I did it! Which leg was that?')], [P('Some reached the flag. The rest have chosen a career lying down.')], [D('We are improving.'), P('Let us not start a parade.')]],
     many: [[P('That is most of them. I had prepared a speech about failure. What a waste.'), D('Read it anyway. We like the voice.')], [D('Look at us. Walking. Like people who have somewhere to be.')], [P('Good heavens. Competence. In my laboratory.')]],
     star: { 1: [[P('One star. I would frame it, but there is no budget for frames.')]], 2: [[P('Two stars. Do try to look surprised. I am.')]],
-      3: [[P('Three stars. Forty or more, with no harness. That is really very good. Do not tell anyone I said so.'), D('He is crying.'), P('It is the dust.')]] },
+      3: [[P('Three stars. Twenty or more out of twenty-five, with no harness. That is really very good. Do not tell anyone I said so.'), D('He is crying.'), P('It is the dust.')]] },
     harness: [[P('Enough of them for three stars, but the cable is still helping. The third star is for walking without it. I do not make the rules. Actually, I do.')]],
-    exact: [[P('Your guess was exactly right. I shall be checking the room for cameras.')], [P('Exactly right. Either you are a genius, or a very lucky potato.')]],
-    close: [[P('Your guess was very close. Irritatingly so.')], [P('Close. You looked at the evidence, didn\'t you? Nobody ever does that.')]],
-    high: [[P('You guessed too high. Optimism. We had some of that here once.')], [P('Fewer than you thought. Wrong guesses are how science works. We are doing an enormous amount of science.')]],
-    low: [[P('More than you thought. He would be hurt, if he had feelings.'), D('I have one. It is hurt.')], [P('You guessed too low. Never underestimate a dummy. I did, and now I have fifty.')]],
-    // Did the last piece of advice work? both: he did it more AND more reached the flag. habit: he did it more, but no more reached the flag. no: he did not do it more
-    effect: {
-      both: [[P('He took your advice, and more of them got there. It may even have been because of you. Hard to be sure from one try.')], [P('More of what you asked for, and more at the flag. Promising. Do it twice and I might believe it.')]],
-      habit: [[P('He did exactly what you asked. It did not help. That is useful to know, and mildly funny.')], [P('Advice taken, no more of them arrived. Perhaps something else is the problem. Look at how they fall.')]],
-      no: [[P('He has not really taken your advice yet. He is thinking about it. Slowly.')], [P('Your advice has gone in one ear. He does not have ears. Give it another round.')]],
+    // The two-team experiments
+    teams: [P('I have made two teams. They begin exactly the same. One follows your idea, the other is left alone. Then if one does better, we know why.'), D('I have been divided. Emotionally, too.'), P('That is a fair test. Change one thing, keep everything else the same. Most arguments could be settled this way, which is why people avoid it.')],
+    bet: [[P('Practice is over. Before they race, place your bet. It stops you pretending afterwards that you knew all along.')], [P('Your bet, please. "Too close to call" is allowed. It is also annoyingly common.')], [P('Which team? Be honest. It was your idea, so you will want it to win. That is precisely the problem.')]],
+    verdict: {
+      idea: [[P('Your idea won, and by enough that it is probably not luck. Well done. I shall tell people it was mine.')], [P('A clear win for your idea. Try it again another day and I might even believe it.')]],
+      none: [[P('They did better without your idea. That is not failure. You have found something out, and most people never manage that.'), D('I quite liked the idea.')], [P('The team that was ignored has won. A lesson for managers everywhere.')]],
+      same: [[P('Too close to call. A gap that small could easily be luck. Anyone who tells you otherwise is selling something.')], [P('No clear winner. The sensible thing to say is "we do not know". Scientists say it constantly. It is quite freeing.')]],
     },
+    right: [[P('And you bet correctly. Try not to be smug. It does not suit the laboratory.')], [P('Your bet was right. I have made a note. It is a small note.')]],
+    wrong: [[P('Your bet was wrong. Good. If you were always right, there would be no point in testing.')], [P('Not what you bet. The dummies do not care what we expect. It is their best quality.')]],
+    deaf: [[P('Also, look at the numbers. They have not really taken your idea in. You cannot blame an idea that nobody tried.')], [P('They barely followed your idea at all, mind you. So this says more about their listening.')]],
+    keep: [[P('Now choose which team carries on. The other one is retired, with a small cake.')], [P('Keep one team. You may keep your idea even if it lost. I would not, but it is your name on the report.')]],
+    kept: { idea: [[P('Your idea stays. What shall we test next?')], [P('Very well, he keeps doing that. Another idea?')]], none: [[P('Idea dropped. No hard feelings. What next?'), D('Some hard feelings.')], [P('Back to how he was. Another idea?')]] },
     // What went wrong for most of those who missed the flag
     why: {
       backwards: [[P('Most of the others leaned back too far and toppled over. Your feet need to stay under your middle. His had other plans.')]],
@@ -2123,10 +2125,12 @@ globalThis.CM = { planck: globalThis.planck };
       stuck: [[P('Most of the others simply stopped. No step forward for a while, and the turn is over. I have had meetings like that.')]],
       finished: [[P('Most of the others ran out of time. Upright, dignified and nowhere near the flag.')]],
     },
-    coach: [[P('You may change one thing. Only one. Change everything at once and you will never know what worked.')], [P('Pick one bit of advice. He gets points for following it, and points are all he lives for.')], [P('One change, if you like. Or leave him be. Doing nothing is a perfectly good experiment, and very restful.')]],
     learn: [[P('Here is the clever bit. The best ones are mixed together to make the next fifty. The rest are thanked for their time.')], [P('Every new dummy is copied from the good ones, with small mistakes added on purpose. Now and then, a mistake is an improvement. That is how you got here too.')],
       [P('Nobody shows him how to walk. He tries, he falls, and whatever scored best is kept. Lots of real computers learn like this, with less falling.')], [D('Is this the bit where I practise?'), P('This is the bit where you fall over where nobody can see.'), D('Kind of you.')], [P('More practice. It will not always go up. Learning wobbles, much like him.')]],
-    chosen: { speed: [[D('Faster. Towards the thing I fall over near. Understood.')]], knees: [[D('Knees up. How festive.')]], upright: [[D('Stand up tall. Further to fall, but lovely posture.')]], none: [[D('No advice at all. How refreshing.')]] },
+    chosen: { knees: [[D('Knees up. How festive.')]], upright: [[D('Stand up tall. Further to fall, but lovely posture.')]],
+      practice: [[P('Twice the practice. One team works a double shift. The other has a normal day and a biscuit.'), D('Which team am I in?'), P('Both. Try to keep up.')], [D('More practice. My favourite. I say that with no expression because I have none.')]],
+      wild: [[P('Wilder mistakes. When we copy a brain, we usually change it a tiny bit. This time, a great deal. Bold.'), D('I can taste purple.')], [P('Bigger random changes. Either genius or porridge. We test it, and then we know.')]],
+      drop: [[P('You asked him to do that before. Now you want to see if he is better off without it. Checking old ideas is rare, and correct.')]] },
     opens: [[P('The next level is open. It is harder, naturally. I designed it on a Monday.'), D('I was hoping for a rest.')], [P('Another level is open. You may go there, or stay here where it is safe and boring.')]],
     // Level 1, where you do the picking
     pen: {
@@ -2147,9 +2151,9 @@ globalThis.CM = { planck: globalThis.planck };
     },
     level: [
       [P('Back to picking by hand. Very traditional.')],
-      [P('Level two. Now there are fifty, they have never walked at all, and the computer does the picking. It keeps the best twenty-five and blends them.'), P('The orange cable is a safety harness. It holds him up at first and lets go as he improves. You guess how many will reach the flag. Then you may give advice.'), D('He means more shouting.')],
-      [P('Level three. I have put a box in the way. It is twenty centimetres tall, about a stair, and has done nothing wrong.'), D('It is looking at me.'), P('He still remembers how to walk. He has simply never met furniture. How many will get over it and reach the flag?')],
-      [P('Level four. Two boxes. The second is taller, because I had a spare.'), D('You could have kept it.'), P('How many will get past both?')],
+      [P('Level two. Now there are fifty, they have never walked at all, and the computer does the picking. It keeps the best twenty-five and blends them.'), P('The orange cable is a safety harness. It holds him up at first and lets go as he improves. Your job is ideas. We test each one properly, and see whether you were right.'), D('He means more shouting.')],
+      [P('Level three. I have put a box in the way. It is twenty centimetres tall, about a stair, and has done nothing wrong.'), D('It is looking at me.'), P('He still remembers how to walk. He has simply never met furniture.')],
+      [P('Level four. Two boxes. The second is taller, because I had a spare.'), D('You could have kept it.')],
     ],
     end: [[P('That is every level I have. You have finished my life\'s work in an afternoon. I am not upset.'), D('He is a bit upset.')]],
   };
@@ -2194,12 +2198,13 @@ globalThis.CM = { planck: globalThis.planck };
 <!-- src/play.js -->
 <script>
 /* PLAY — the game beside the sandbox. It has its own dummy, its own save and its own screen, and uses the same body, brain and learning.
-   A round: guess, watch the fifty, see why, change one thing, let them practise. Nothing is acted out: every number is what really happened. */
+   Level 1: you pick the parents. The other levels are experiments: choose an idea, two teams that begin identical practise with and without it,
+   you bet, they race on the same starts, and you choose which team to keep. Nothing is acted out: every number is what really happened. */
 (function (CM) {
   'use strict';
   const $ = id => document.getElementById(id), D = CM.Drawing, STEP = CM.Physics.STEP, L = CM.Lines, challenge = CM.CHALLENGES.walk;
-  const SLOT = 'crash-test-dummy/play', MUTE = 'crash-test-dummy/mute', STARS = [10, 25, 40], ENOUGH = 2, // stars that open the next level
-     PRACTICE = 6, PACE = 0.7; // generations of practice between rounds, the same on every computer, and the least seconds each one is shown for
+  const SLOT = 'crash-test-dummy/play', MUTE = 'crash-test-dummy/mute', TEAM = 25, CLEAR = 6, STARS = [5, 13, 20], ENOUGH = 2, // stars that open the next level
+     PRACTICE = 6, PACE = 0.9; // CLEAR: a lead smaller than this could easily be luck. PRACTICE: generations of practice each team gets, the same on every computer, and the least seconds each one is shown for
   /* THE LEVELS. boxes: [metres from the start, height and length in metres]. The same dummy goes through them all and keeps what he has learned.
      Try a new one out before adding it: he could not learn the ramp at all. */
   const LEVELS = [
@@ -2210,10 +2215,9 @@ globalThis.CM = { planck: globalThis.planck };
   ];
   const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { /* not remembered */ } return null; };
   const stage = new D.Stage($('g-stage'));
-  let open = false, step = 'guess', training = null, crew = null, trials = [], lead = null, game = null, visit = 0, owed = 0, before = 0, guess = 25;
+  let open = false, step = 'idea', training = null, crew = null, trials = [], lead = null, game = null, visit = 0, owed = 0, before = 0;
 
   /* ---------- Talking: speech bubbles always, voices if this computer has them ---------- */
-  let marking = false;
   LEVELS.forEach((v, i) => { const b = document.createElement('button'); b.textContent = i + 1; b.setAttribute('aria-label', `Level ${i + 1}, ${v.name}`); b.onclick = () => { if (i !== game.level) goTo(i); }; $('g-levels').append(b); });
   $('g-up').onclick = () => goTo(game.level + 1);
   let turn = 0, timer = 0, mute = store(MUTE) === '1'; const said = {};
@@ -2252,56 +2256,89 @@ globalThis.CM = { planck: globalThis.planck };
     const v = LEVELS[game.level]; if (v.pick) return; training.items = []; for (const [x, size] of v.boxes) training.addItem('box', x, size, size); training.setFinish(v.flag);
   }
   const isOpen = i => i === 0 || game.stars[i - 1] >= (LEVELS[i - 1].pick ? 1 : ENOUGH) || game.stars[i] > 0;
-  function goTo(i) { visit++; game.level = i; game.last = null; game.asked = null; marking = false; build(); if (LEVELS[i].pick) { save(); return penReady(L.level[i]); } training.stirNext = 0.05; $('g-bar').style.width = 0; $('g-done').textContent = ''; save(); asking(L.level[i]); }
+  function goTo(i) { visit++; game.level = i; game.last = null; game.asked = null; build(); if (LEVELS[i].pick) { save(); return penReady(L.level[i]); } training.stirNext = 0.05; $('g-bar').style.width = 0; $('g-done').textContent = ''; save(); asking(L.level[i]); }
   function save() { store(SLOT, JSON.stringify({ v: 2, game, brain: training.best ? CM.Memory.pack(training) : null, pen: pen && { round: pen.round, best: pen.best, lanes: pen.lanes.map(q => ({ from: q.from, genes: Array.from(q.genes, g => +g.toFixed(4)) })) } })); }
   function load() {
     try {
-      const d = JSON.parse(store(SLOT) || 'null'), brain = d && d.brain ? CM.Memory.unpack(d.brain) : null, g = d && d.game, old = d && d.v !== 2, n = v => Number.isInteger(v) && v >= 0;
+      const d = JSON.parse(store(SLOT) || 'null'), brain = d && d.brain ? CM.Memory.unpack(d.brain) : null, g = d && d.game, old = d && !(d.v >= 2), n = v => Number.isInteger(v) && v >= 0;
       if (old && g) { g.stars = Array.isArray(g.stars) ? [0, ...g.stars] : [0, g.stars]; g.level = (g.level || 0) + 1; } // saved before "Pick the winners" became level 1
       const q = d && d.pen, fine = q && n(q.round) && Number.isFinite(q.best) && Array.isArray(q.lanes) && q.lanes.length === CM.Pick.LANES && q.lanes.every(l => l && typeof l.from === 'string' && Array.isArray(l.genes) && l.genes.length === CM.BrainSpec.GENES && l.genes.every(Number.isFinite));
       pen = fine ? { round: q.round, best: q.best, lanes: q.lanes.map(l => ({ from: l.from, genes: Float64Array.from(l.genes) })) } : null;
-      return (brain || pen) && g && [g.round, g.guesses, g.good].every(n) ? { brain, game: { level: n(g.level) && g.level < LEVELS.length ? g.level : 0, round: g.round, stars: LEVELS.map((_, i) => { const s = Array.isArray(g.stars) ? g.stars[i] : i ? 0 : g.stars; return n(s) ? Math.min(3, s) : 0; }), guesses: g.guesses, good: g.good, last: n(g.last) ? g.last : null } } : null;
+      return (brain || pen) && g && [g.round, g.guesses, g.good].every(n) ? { brain, game: { level: n(g.level) && g.level < LEVELS.length ? g.level : 0, round: g.round, stars: LEVELS.map((_, i) => { const s = Array.isArray(g.stars) ? g.stars[i] : i ? 0 : g.stars; return n(s) ? Math.min(3, s) : 0; }), guesses: g.guesses, good: g.good, last: null, tested: typeof g.tested === 'string' ? g.tested : null } } : null;
     } catch (e) { return null; }
   }
-  function lineUp() { trials = training.jobs().map(j => new CM.Trial(j.genes, j.seed, challenge, j.help, false, j.coach, j.world, j.lesson, j.keep)); lead = trials[0]; }
-  function show(next) { step = next; replay = null; $('g-solo').hidden = true; const p = next.startsWith('pen'); $('g-pen').hidden = !p; $('g-lanes').hidden = !p; for (const s of ['guess', 'watch', 'result', 'practise']) $('g-' + s).hidden = s !== next; board(); }
+  function lineUp() { trials = training.jobs(true).map(j => new CM.Trial(j.genes, j.seed, challenge, j.help, false, j.coach, j.world, j.lesson, j.keep)); lead = trials[0]; }
+  function show(next) { step = next; replay = null; $('g-solo').hidden = true; const p = next.startsWith('pen'); $('g-pen').hidden = !p; $('g-lanes').hidden = !p; $('g-teams').hidden = next !== 'race' && next !== 'verdict'; for (const s of ['idea', 'practise', 'bet', 'race', 'verdict']) $('g-' + s).hidden = s !== next; board(); }
   function board() {
     $('g-round').textContent = `Round ${game.round}`; $('g-gen').textContent = `Generation ${training.generation}`;
     $('g-cable').textContent = training.help > 0 ? `Harness ${Math.max(1, Math.round(training.help * 100))}%` : 'No harness';
     const got = game.stars[game.level]; $('g-name').textContent = `Level ${game.level + 1}: ${LEVELS[game.level].name}`;
     $('g-stars').textContent = '★'.repeat(got) + '☆'.repeat(3 - got); $('g-stars').setAttribute('aria-label', `${got} of 3 stars`);
-    [...$('g-levels').children].forEach((b, i) => { b.disabled = !isOpen(i) || ['watch', 'practise', 'pen-run', 'pen-auto'].includes(step) || marking; b.setAttribute('aria-pressed', String(i === game.level)); b.title = isOpen(i) ? LEVELS[i].name : `Get ${ENOUGH} stars on level ${i} first`; });
-    const next = game.level + 1; $('g-up').hidden = !(next < LEVELS.length && isOpen(next)); $('g-up').disabled = marking; $('g-up').textContent = `Go to level ${next + 1}`;
-    $('g-score').textContent = game.guesses ? `Good guesses: ${game.good} of ${game.guesses}` : 'Good guesses: none yet';
+    [...$('g-levels').children].forEach((b, i) => { b.disabled = !isOpen(i) || ['practise', 'bet', 'race', 'verdict', 'pen-run', 'pen-auto'].includes(step); b.setAttribute('aria-pressed', String(i === game.level)); b.title = isOpen(i) ? LEVELS[i].name : `Get ${ENOUGH} stars on level ${i} first`; });
+    const next = game.level + 1; $('g-up').hidden = !(next < LEVELS.length && isOpen(next)); $('g-up').textContent = `Go to level ${next + 1}`;
+    $('g-score').textContent = game.guesses ? `Bets won: ${game.good} of ${game.guesses}` : '';
     if (LEVELS[game.level].pick) { $('g-round').textContent = `Round ${pen ? pen.round : 1}`; $('g-gen').textContent = pen && pen.best ? `Best so far ${pen.best.toFixed(1)} m` : ''; $('g-cable').textContent = $('g-score').textContent = ''; }
-    $('g-count').textContent = guess; $('g-hint').textContent = game.last === null ? 'Nobody has tried yet, so this is a wild guess.' : `Last round, ${game.last} made it.`;
+    for (const b of $('g-ideas').children) { const id = b.dataset.idea; b.textContent = label(IDEAS[id]); b.disabled = id === game.tested; b.title = b.disabled ? 'We have just tested that. Try something else first.' : ''; }
   }
-  function asking(lines) { lineUp(); show('guess'); talk(lines); }
+  function asking(lines) { lineUp(); exp = null; show('idea'); if (lines) talk(lines); }
 
-  $('g-slide').oninput = () => { guess = +$('g-slide').value; board(); };
-  $('g-go').onclick = () => { show('watch'); owed = 0; talk(pick(L.go, 'go')); };
-  const across = () => trials.filter(t => t.scorer.crossed).length;
-  /* How much the ten best of the fifty on screen did what a coaching button asks for, out of 100. */
-  const habits = k => Math.round(trials.map(t => t.scorer.result()).sort((a, b) => b.score - a.score).slice(0, 10).reduce((s, q) => s + q.habits[k], 0) * 10);
-  const NAMES = { speed: 'Speed', knees: 'Knee lift', upright: 'Standing tall' };
-  async function finished() {
-    const mine = visit, made = across(), off = Math.abs(made - guess), helped = trials[0].body.help > 0, results = trials.map(t => t.scorer.result());
-    const stars = Math.min(helped ? 2 : 3, STARS.filter(s => made >= s).length), won = stars > game.stars[game.level], next = game.level + 1, opens = won && next < LEVELS.length && stars >= ENOUGH && !isOpen(next);
-    const past = game.last, a = game.asked, now = a && habits(a.advice);
-    $('g-effect').textContent = a ? `${NAMES[a.advice]} went from ${a.was}% to ${now}%.` + (past === null ? '' : ` Reaching the flag went from ${past} to ${made}.`) : past === null ? '' : `Last time, ${past} made it.`;
-    game.guesses++; if (off <= 5) game.good++; game.last = made; if (won) game.stars[game.level] = stars; marking = true;
-    $('g-made').textContent = `${made} of 50 reached the flag`; $('g-off').textContent = off ? `You guessed ${guess}, so you were ${off} out.` : `You guessed ${guess}. Exactly right.`;
-    const ends = {}; for (const t of trials) if (!t.scorer.crossed) ends[t.scorer.ending] = (ends[t.scorer.ending] || 0) + 1;
-    const [why, most] = Object.entries(ends).sort((a, b) => b[1] - a[1])[0] || [];
-    show('result'); for (const b of document.querySelectorAll('#g-advice button')) b.disabled = true; $('g-pick').textContent = 'Marking their work...';
-    const mood = made === 0 ? 'none' : made < 25 ? 'few' : 'many', verdict = !off ? 'exact' : off <= 5 ? 'close' : guess > made ? 'high' : 'low';
-    talk([...pick(L[mood], mood), ...pick(L[verdict], verdict), ...(a ? pick(L.effect[now > a.was + 2 ? (made > past ? 'both' : 'habit') : 'no'], 'effect' + (now > a.was + 2) + (made > past)) : []), ...(most > (50 - made) / 2 && L.why[why] ? pick(L.why[why], why) : []),
-      ...(won ? pick(L.star[stars], 'star' + stars) : made >= STARS[2] && helped ? pick(L.harness, 'harness') : []), ...(opens ? pick(L.opens, 'opens') : won && stars === 3 && next === LEVELS.length ? pick(L.end, 'end') : pick(L.coach, 'coach'))]);
-    // The round you just watched is itself a generation of learning.
-    const t = training, runs = await work(t.checks(results)); marking = false; if (t !== training) return;
-    t.absorb(results, runs); save(); if (mine !== visit) return board();
-    for (const b of document.querySelectorAll('#g-advice button')) b.disabled = false; $('g-pick').textContent = isOpen(game.level + 1) && game.level + 1 < LEVELS.length ? `Level ${game.level + 2} is open. Or pick his advice and try this one again:` : `Pick his advice to start round ${game.round + 1}:`; board();
+  /* ---------- Experiments ---------- */
+  /* Each was tried out first. Speed and arm swing are left out: in this little practice he takes no notice of them. */
+  const IDEAS = {
+    practice: { label: 'Twice the practice', times: 2 }, wild: { label: 'Wilder mistakes', wild: 0.2 },
+    knees: { k: 'knees', label: 'Lift your knees', off: 'Forget the knees', does: 'Knee lift' }, upright: { k: 'upright', label: 'Stand up tall', off: 'Never mind standing tall', does: 'Standing tall' },
+  };
+  const FULL = 0.9, LOW = 0.1, asked = q => q.k && training.coach[q.k] >= FULL, label = q => (asked(q) ? q.off : q.label); // once he has kept a habit, the test is whether to drop it
+  for (const id in IDEAS) { const b = document.createElement('button'); b.dataset.idea = id; b.onclick = () => experiment(id); $('g-ideas').append(b); }
+  let exp = null; // { idea, teams: [with the idea, without], seeds, bet, made }
+  /* An exact copy of him, memory and all. Both teams get the same luck to begin with, so the idea is the only difference between them. */
+  function twin(seed) {
+    const t = new CM.Training(seed, challenge); if (training.best) t.restore(CM.Memory.unpack(CM.Memory.pack(training))); t.items = training.items.map(q => Object.assign({}, q)); t.finish = training.finish; return t;
   }
+  async function experiment(id) {
+    const mine = visit, q = IDEAS[id], drop = asked(q), idea = Object.assign({}, q, { label: label(q), by: drop ? -1 : 1 }), seed = Math.floor(Math.random() * 1e9), teams = [twin(seed), twin(seed)];
+    if (idea.k) teams[0].setCoach({ [idea.k]: drop ? LOW : FULL }); for (const t of teams) t.stirNext = 0.08; // new advice comes with bolder changes, so both teams get those
+    const e = exp = { idea, id, teams, seeds: Array.from({ length: TEAM }, () => Math.floor(Math.random() * 1e9)), bet: null, made: null };
+    show('practise'); game.tested = id; talk([...pick(L.chosen[drop ? 'drop' : id], drop ? 'drop' : id), ...(training.generation === 1 || game.round < 2 ? L.teams : pick(L.learn, 'learn'))]);
+    const began = performance.now(), rounds = training.generation === 1 ? PRACTICE * 2 : PRACTICE; // complete beginners need a longer first go
+    for (let k = 1; k <= rounds; k++) {
+      for (const [i, t] of teams.entries()) for (let go = 0; go < (i ? 1 : idea.times || 1); go++) { if (!i && idea.wild) t.stirNext = idea.wild; const first = await work(t.jobs()), results = t.together(first, await work(t.more())), runs = await work(t.checks(results)); if (mine !== visit || exp !== e) return; t.absorb(results, runs); }
+      $('g-bar').style.width = k / rounds * 100 + '%'; $('g-done').textContent = `Practice ${k} of ${rounds}. ` + (idea.times ? `Your team has had ${k * 100} attempts, the other ${k * 50}.` : `Each team has had ${k * 50} attempts.`);
+      const wait = k * PACE * 1000 - (performance.now() - began); if (wait > 0) await new Promise(ok => setTimeout(ok, wait)); if (mine !== visit || exp !== e) return;
+    }
+    $('g-bar').style.width = 0; $('g-done').textContent = ''; $('b-idea').textContent = `The "${idea.label}" team`; show('bet'); talk(pick(L.bet, 'bet'));
+  }
+  /* The race: 25 from each team. Number 1 in one team begins from the same stance as number 1 in the other, and so on. */
+  function startRace() {
+    exp.packs = exp.teams.map(t => { const all = t.jobs(true).slice(0, TEAM).map((j, i) => new CM.Trial(j.genes, exp.seeds[i], challenge, j.help, false, j.coach, j.world, j.lesson, j.keep)); return { all, star: all[0] }; });
+    trials = exp.packs.flatMap(p => p.all); owed = 0; show('race'); teamText();
+  }
+  for (const b of document.querySelectorAll('#g-bets button')) b.onclick = () => { exp.bet = b.dataset.bet; startRace(); talk(pick(L.go, 'go')); };
+  const there = p => p.all.filter(t => t.scorer.crossed).length;
+  function teamText() {
+    const names = [`"${exp.idea.label}"`, 'Left alone'];
+    [...$('g-teams').children].forEach((row, i) => { const p = exp.packs[i], down = p.all.filter(t => t.done && !t.scorer.crossed).length; row.children[0].textContent = names[i]; row.children[1].textContent = `${there(p)} of ${TEAM} at the flag` + (down ? `, ${down} down` : ''); });
+  }
+  /* How much the ten best of a team did a thing, out of 100. */
+  const habit = (p, k) => Math.round(p.all.map(t => t.scorer.result()).sort((a, b) => b.score - a.score).slice(0, 10).reduce((sum, q) => sum + q.habits[k], 0) * 10);
+  function finished() {
+    teamText(); if (exp.made) return show('verdict'); // watching it again
+    const [a, b] = exp.made = exp.packs.map(there), lead = a - b, won = Math.abs(lead) < CLEAR ? 'same' : lead > 0 ? 'idea' : 'none', right = won === exp.bet, { idea } = exp;
+    const did = idea.k ? [habit(exp.packs[0], idea.k), habit(exp.packs[1], idea.k)] : [0, 0], took = !idea.k || (did[0] - did[1]) * Math.sign(idea.by) > 3;
+    game.guesses++; if (right) game.good++;
+    $('v-head').textContent = { same: `${a} against ${b}. Too close to call.`, idea: `${a} against ${b}. Your idea did better.`, none: `${a} against ${b}. Better without your idea.` }[won];
+    $('v-bet').textContent = right ? 'Your bet was right.' : 'Your bet was wrong.'; $('v-did').textContent = idea.times ? 'Your team had twice as many attempts.' : idea.wild ? 'Your team had much bigger random changes made to their brains.' : `${idea.does}: ${did[0]}% in your team, ${did[1]}% in the other. ` + (took ? 'So they did listen.' : 'So your idea has not really sunk in yet.');
+    $('k-idea').textContent = `Keep "${idea.label}"`; show('verdict');
+    const mood = a + b === 0 ? 'none' : a + b < TEAM ? 'few' : 'many', ends = {}, missed = trials.filter(t => !t.scorer.crossed); for (const t of missed) ends[t.scorer.ending] = (ends[t.scorer.ending] || 0) + 1;
+    const [why, most] = Object.entries(ends).sort((x, y) => y[1] - x[1])[0] || [];
+    talk([...pick(L[mood], mood), ...pick(L.verdict[won], 'v' + won), ...(right ? pick(L.right, 'right') : pick(L.wrong, 'wrong')), ...(took ? [] : pick(L.deaf, 'deaf')), ...(most > missed.length / 2 && L.why[why] ? pick(L.why[why], why) : []), ...pick(L.keep, 'keep')]);
+  }
+  function keep(i) {
+    const t = exp.teams[i], made = exp.made[i], helped = t.help > 0, stars = Math.min(helped ? 2 : 3, STARS.filter(n => made >= n).length), won = stars > game.stars[game.level], next = game.level + 1, opens = won && next < LEVELS.length && stars >= ENOUGH && !isOpen(next);
+    training = t; if (won) game.stars[game.level] = stars; game.round++; save();
+    asking([...pick(i ? L.kept.none : L.kept.idea, 'kept' + i), ...(won ? pick(L.star[stars], 'star' + stars) : made >= STARS[2] && helped ? pick(L.harness, 'harness') : []), ...(opens ? pick(L.opens, 'opens') : won && stars === 3 && next === LEVELS.length ? pick(L.end, 'end') : [])]);
+  }
+  $('k-idea').onclick = () => keep(0); $('k-none').onclick = () => keep(1); $('v-again').onclick = () => { hush(); startRace(); };
 
   /* Some browsers start the helpers but never let them answer. If nothing at all comes back for 4 seconds, stop waiting for them. */
   function answered(helpers, work) {
@@ -2318,20 +2355,6 @@ globalThis.CM = { planck: globalThis.planck };
     if (crew) try { return await answered(crew, crew.run(jobs, 'walk')); } catch (e) { crew = false; }
     const out = []; for (const j of jobs) { out.push(CM.runJob(j, challenge)); if (out.length % 2 === 0) await new Promise(ok => setTimeout(ok)); } return out;
   }
-  async function practise(advice) {
-    const mine = visit, t = training; game.asked = advice === 'none' ? null : { advice, was: habits(advice) }; if (advice !== 'none') t.setCoach({ [advice]: Math.min(0.8, t.coach[advice] + 0.15) });
-    show('practise'); talk([...pick(L.chosen[advice], advice), ...pick(L.learn, 'learn')]);
-    const began = performance.now(), from = t.generation; let gone = 0;
-    while (gone < PRACTICE) {
-      const first = await work(t.jobs()), results = t.together(first, await work(t.more())), runs = await work(t.checks(results)); if (t !== training) return;
-      t.absorb(results, runs); if (mine !== visit) return save();
-      gone = t.generation - from; $('g-bar').style.width = gone / PRACTICE * 100 + '%'; $('g-done').textContent = `Practice group ${gone} of ${PRACTICE}. That is ${gone * 50} more attempts.`; board();
-      const wait = gone * PACE * 1000 - (performance.now() - began); if (wait > 0) await new Promise(ok => setTimeout(ok, wait)); if (mine !== visit || t !== training) return save();
-    }
-    game.round++; save(); $('g-bar').style.width = 0; $('g-done').textContent = ''; asking(pick(L.ask, 'ask'));
-  }
-  for (const b of document.querySelectorAll('#g-advice button')) b.onclick = () => practise(b.dataset.advice);
-
   /* ---------- Level 1: you are the one who picks ---------- */
   let pen = null; const picks = new Set(), before8 = JSON.parse($('knock-data').textContent), PEN_STARS = [1, 3, 5], AUTO = 25;
   const ENDS = { backwards: 'fell backwards', forwards: 'fell forwards', buckled: 'knees gave way', stuck: 'got stuck', finished: 'ran out of time' };
@@ -2401,36 +2424,35 @@ globalThis.CM = { planck: globalThis.planck };
 
   function tick() {
     let running = 0;
-    for (const t of trials) if (!t.done) { running++; t.step(); } else if ((t.flop = (t.flop || 0) + 1) < (step === 'pen-run' && t.scorer.crossed ? 30 : 150)) t.step(); // in the lanes, winners stop by the flag so you can see them
+    for (const t of trials) if (!t.done) { running++; t.step(); } else if ((t.flop = (t.flop || 0) + 1) < (t.scorer.crossed ? 30 : 150)) t.step(); // in the lanes, winners stop by the flag so you can see them
     if (!running && (trials.rest = (trials.rest || 0) + 1) > 60) { if (step === 'pen-run') penDone(); else finished(); }
   }
   function frame(now) {
     if (!open) return;
     const dt = Math.min(0.05, (now - before) / 1000 || 0); before = now;
-    const penned = step.startsWith('pen');
-    if (step === 'watch' || step === 'pen-run') {
+    const penned = step.startsWith('pen'), racing = step === 'race';
+    if (racing || step === 'pen-run') {
       const until = performance.now() + 14;
-      for (owed += dt; owed >= STEP && (step === 'watch' || step === 'pen-run'); owed -= STEP) { tick(); if (performance.now() > until) { owed = 0; break; } }
+      for (owed += dt; owed >= STEP && (step === 'race' || step === 'pen-run'); owed -= STEP) { tick(); if (performance.now() > until) { owed = 0; break; } }
       if (step === 'pen-run') penText();
-      let far = null; for (const t of trials) if (!t.done && (!far || t.scorer.distance > far.scorer.distance)) far = t;
-      if (far && (lead.done ? lead.flop > 90 : far.scorer.distance > lead.scorer.distance + 0.6)) lead = far;
-      const n = across(), text = `${n} there, ${trials.filter(t => t.done && !t.scorer.crossed).length} down, ${trials.filter(t => !t.done).length} still going`; if ($('g-live').textContent !== text) $('g-live').textContent = text;
+      if (step === 'race') { teamText(); for (const p of exp.packs) { let far = null; for (const t of p.all) if (!t.done && (!far || t.scorer.distance > far.scorer.distance)) far = t; if (far && (p.star.done ? p.star.flop > 60 : far.scorer.distance > p.star.scorer.distance + 0.6)) p.star = far; } }
     }
     if (replay) for (owed += dt * (replay.slow ? 0.3 : 1); owed >= STEP; owed -= STEP) for (const t of replay.trials) if (!t.done || (t.flop = (t.flop || 0) + 1) < (t.scorer.crossed ? 30 : 150)) t.step();
     if (penned) { const seen = replay ? replay.trials : trials; stage.drawPens({ trials: seen, cols: seen.length === 1 ? 1 : penCols(), dt, level: challenge.level, track: [-0.7, CM.Pick.FLAG + 0.7], finish: CM.Pick.FLAG }); return requestAnimationFrame(frame); }
-    const flag = LEVELS[game.level].flag, track = [-0.9, flag + 1.1], v = stage.view; // the whole track fits, so the picture never slides
+    const flag = LEVELS[game.level].flag, track = [-0.9, flag + 1.1];
+    if (racing || step === 'verdict') { stage.drawPens({ trials: exp.packs.map(p => p.star), packs: exp.packs.map(p => p.all), cols: 1, dt, level: challenge.level, track, finish: flag }); return requestAnimationFrame(frame); }
+    const v = stage.view; // the whole track fits, so the picture never slides
     stage.draw({ trials, star: lead, ghosts: true, dt, level: challenge.level, floorPx: 46, line: { x: flag }, track, zoom: v ? Math.min(1, v.w / (track[1] - track[0]) / v.base) : 1 });
     requestAnimationFrame(frame);
   }
 
   /* ---------- The front door ---------- */
   function enter() {
-    marking = false;
     $('door').hidden = true; $('play').hidden = false; open = true; visit++; CM.Lab.sleep(true); before = performance.now();
     const saved = training ? null : load(), again = !!(training || saved); if (!training) start(saved);
     if (LEVELS[game.level].pick) penReady(again ? L.pen.back : L.welcome[0]); else asking(pick(L.back, 'back')); requestAnimationFrame(frame);
   }
-  function door() { if (open) visit++; open = false; hush(); if (training) save(); if (step === 'pen-auto') step = 'pen-ready'; CM.Lab.sleep(true); $('play').hidden = true; $('door').hidden = false; }
+  function door() { if (open) visit++; exp = null; if (!step.startsWith('pen')) step = 'idea'; open = false; hush(); if (training) save(); if (step === 'pen-auto') step = 'pen-ready'; CM.Lab.sleep(true); $('play').hidden = true; $('door').hidden = false; }
   function sandbox() { $('door').hidden = true; CM.Lab.sleep(false); }
   $('d-play').onclick = enter; $('d-lab').onclick = sandbox; $('g-exit').onclick = door; $('home').onclick = door;
   $('g-next').onclick = () => talk.next && talk.next();
@@ -2444,7 +2466,7 @@ globalThis.CM = { planck: globalThis.planck };
   window.addEventListener('pagehide', () => { if (synth) synth.cancel(); });
   if (synth) synth.getVoices(); // some browsers only fetch the list once asked
   if (location.hash === '#sandbox') sandbox(); else door();
-  CM.playDebug = () => ({ step, training, trials, game, pen, replay, picks: [...picks], guess, crew, open, voices: voices() });
+  CM.playDebug = () => ({ step, training, trials, game, exp, pen, replay, picks: [...picks], crew, open, voices: voices() });
 })(globalThis.CM);
 
 </script>
