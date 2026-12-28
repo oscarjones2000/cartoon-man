@@ -50,6 +50,7 @@
         <button id="reset">Reset</button>
         <button id="crowd">Watch the best one</button>
         <button id="p-progress" aria-expanded="false" aria-controls="progress">Progress</button>
+        <button id="p-data" aria-expanded="false" aria-controls="data">Graph &amp; save</button>
         <button id="p-sliders" aria-expanded="false" aria-controls="sliders">Coach</button>
         <button id="p-world" aria-expanded="false" aria-controls="world">Lab</button>
       </nav>
@@ -62,7 +63,6 @@
       <div class="track"><div id="gauge"></div></div><p id="held" class="strong"></p>
       <div id="lessons" hidden><h2>Learning to handle</h2></div>
       <h2>Discoveries</h2><ul id="finds"></ul>
-      <div class="row"><button id="p-data" aria-expanded="false" aria-controls="data">Save, graph and more</button></div>
     </section>
     <section class="panel" id="sliders" aria-label="Coach him" hidden><h2>Coach him</h2><p>What earns points. Moving forward without falling always counts. Blue is how much he does it now; the black mark is where he was when you moved the slider.</p>
       <label for="c-speed">Speed</label><input id="c-speed" type="range" min="0" max="100" step="5"><div class="meter"><div id="m-speed"></div><i id="w-speed" hidden></i></div><p class="now" id="n-speed"></p>
@@ -1835,7 +1835,7 @@ globalThis.CM = { planck: globalThis.planck };
   $('pause').onclick = () => { paused = !paused; looking = false; if (paused) say('Paused. You can still add, move and remove things. With Grab, drag the background to look further along.'); if (!paused) { dropHand(); if (crowd.stale) gather(); } $('pause').textContent = paused ? 'Play' : 'Pause'; press('pause', paused); if (fast && !paused) practise(); };
   $('fixed').onclick = () => { training.setFixed(!training.fixed); if (view === 'crowd') restart(); else startSolo(); };
   $('reset').onclick = () => {
-    if (!resetArmed) { resetArmed = performance.now() + 4000; $('reset').textContent = 'Sure?'; return say('Press again and he forgets everything he has learned. Your objects and sliders stay. To keep him, save him first: Progress, then "Save, graph and more".'); }
+    if (!resetArmed) { resetArmed = performance.now() + 4000; $('reset').textContent = 'Sure?'; return say('Press again and he forgets everything he has learned. Your objects and sliders stay. To keep him, save him first: press "Graph & save".'); }
     resetArmed = 0; $('reset').textContent = 'Reset'; CM.Memory.forget(); $('carry').hidden = true; begin(); say('Reset. He is a complete beginner again.');
   };
   $('save').onclick = () => {

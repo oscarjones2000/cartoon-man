@@ -333,7 +333,7 @@
   $('pause').onclick = () => { paused = !paused; looking = false; if (paused) say('Paused. You can still add, move and remove things. With Grab, drag the background to look further along.'); if (!paused) { dropHand(); if (crowd.stale) gather(); } $('pause').textContent = paused ? 'Play' : 'Pause'; press('pause', paused); if (fast && !paused) practise(); };
   $('fixed').onclick = () => { training.setFixed(!training.fixed); if (view === 'crowd') restart(); else startSolo(); };
   $('reset').onclick = () => {
-    if (!resetArmed) { resetArmed = performance.now() + 4000; $('reset').textContent = 'Sure?'; return say('Press again and he forgets everything he has learned. Your objects and sliders stay. To keep him, save him first: Progress, then "Save, graph and more".'); }
+    if (!resetArmed) { resetArmed = performance.now() + 4000; $('reset').textContent = 'Sure?'; return say('Press again and he forgets everything he has learned. Your objects and sliders stay. To keep him, save him first: press "Graph & save".'); }
     resetArmed = 0; $('reset').textContent = 'Reset'; CM.Memory.forget(); $('carry').hidden = true; begin(); say('Reset. He is a complete beginner again.');
   };
   $('save').onclick = () => {
