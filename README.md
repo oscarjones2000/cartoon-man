@@ -22,7 +22,7 @@ coaching rewards. Ten fresh random starts, on the real page in a real browser on
 ## How he learns
 
 Fifty copies start with random brains. Each is scored, and the next fifty come from a blend of the best, plus random
-changes. Nothing tells him how to walk, and his left and right sides share nothing.
+changes. Nothing tells him how to walk, and his left and right sides are wired the same, so what one leg learns the other learns too.
 
 **The harness.** Beginners learn on a harness, like a toddler on walking reins. It keeps his chest upright and draws him
 forward, but never moves his arms or legs. It loosens as he improves until it is gone. The best walker is always chosen
