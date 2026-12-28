@@ -121,7 +121,7 @@
       if (this.help > 0 && good >= results.length * 0.15) this.help = this.help < 0.04 ? 0 : this.help * 0.93;
       if (helped !== this.help) this.finds.push(...CM.Story.loosened(this.seenFinds, n, this.help));
       if (this.help === this.evo.cfg.help && this.help > 0 && n - this.familyBegan >= PATIENCE && this.history.slice(-10).every(p => p.best < 2.5)) { this.familyBegan = n + 1; this.evo.startOver(); this.finds.push({ generation: n, text: 'Got nowhere, so 50 new random brains take over' }); }
-      else this.evo.next(results.map(r => r.score));
+      else this.evo.next(results.map(r => r.score), !this.help);
       if (this.stirNext) { this.evo.stir(this.stirNext); this.stirNext = 0; }
       this.seed = this.newSeed();
     }

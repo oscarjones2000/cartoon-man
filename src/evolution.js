@@ -64,7 +64,7 @@
     }
 
     /* Breed the next generation from everyone's scores. */
-    next(scores) {
+    next(scores, settle = false) {
       const { size: n, cs, cc, c1, cm, mu, spread } = this;
       const order = scores.map((_, i) => i).sort((a, b) => scores[b] - scores[a]);
       const best = this.pull.map((_, k) => this.population[order[k]]);
@@ -80,6 +80,12 @@
         spread[i] = Math.max(1e-4, (1 - c1 - cm) * spread[i] + c1 * this.pathC[i] ** 2 + cm * v);
       }
       this.tweak *= Math.exp(Math.min(0.5, cs / this.damp * (Math.sqrt(len) / this.usual - 1)));
+      /* settle: once he can walk unaided. The first of the fifty is always the family recipe itself. If it beats most of
+         its tweaked copies, the tweaks are doing more harm than good, so make them smaller. If copies beat it, be bolder. */
+      if (settle) {
+        const beaten = scores.filter(s => s < scores[0]).length / (scores.length - 1);
+        this.tweak = beaten > 0.7 ? Math.max(Math.min(this.tweak, 0.025), this.tweak * 0.88) : beaten < 0.4 ? Math.min(Math.max(this.tweak, 0.12), this.tweak * 1.06) : this.tweak;
+      }
       this.recipe = recipe;
       // The recipe itself runs too (first in the queue); everyone else is a tweaked child of it.
       this.population = this.population.map((_, i) => (i ? this._child() : Float64Array.from(recipe)));
