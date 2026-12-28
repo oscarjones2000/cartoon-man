@@ -69,6 +69,14 @@
     g.restore();
   }
   /* The full size of something that is still growing. */
+  /* A chequered post and strip. faint: only showing where it would go. */
+  function drawFinish(g, x, faint) {
+    const q = 0.06; g.save(); g.translate(x, 0); g.globalAlpha = faint ? 0.45 : 1;
+    g.fillStyle = INK; g.fillRect(-0.012, 0, 0.024, 2);
+    for (let i = 0; i < 6; i++) for (let j = 0; j < 4; j++) { g.fillStyle = (i + j) % 2 ? '#fff' : INK; g.fillRect(0.012 + i * q, 1.74 + j * q, q + 0.002, q + 0.002); }
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) { g.fillStyle = (i + j) % 2 ? '#fff' : INK; g.fillRect((i - 2) * q, -0.13 + j * q, q + 0.002, q + 0.002); }
+    g.restore();
+  }
   function drawPlan(g, p) {
     const ring = CM.Props.outline(p); g.save(); g.translate(p.x, p.y); g.setLineDash([0.035, 0.03]); g.lineWidth = 0.011; g.strokeStyle = '#4d525e'; g.beginPath();
     if (ring) { ring.forEach(q => g.lineTo(q[0], q[1])); g.closePath(); } else g.arc(0, 0, p.r, 0, TAU);
@@ -123,7 +131,7 @@
       return { rows, cols: Math.ceil(n / rows) };
     }
 
-    _scene(g, w, h, cam, { trials, star: lead, ghosts, dt, level, ahead = 0.25, floorShare = 0.16, floorPx, blend = 1, arrow, hold, plans = [] }) {
+    _scene(g, w, h, cam, { trials, star: lead, ghosts, dt, level, ahead = 0.25, floorShare = 0.16, floorPx, blend = 1, arrow, hold, plans = [], line }) {
       const floor = h - (floorPx ? Math.min(floorPx, h * 0.45) : Math.max(h * floorShare, floorShare > 0.1 && h > 380 ? 104 : 30)), scale = Math.min(floor / 2.32, w / 2.2);
       const pose = lead && shown(lead.body.pose(), lead.before, blend), want = hold ? cam.camX : pose ? pose.pelvis.x + ahead : 0.6;
       cam.camX += (want - cam.camX) * (Math.abs(want - cam.camX) > 6 ? 1 : 1 - Math.exp(-dt * 6));
@@ -141,6 +149,7 @@
       g.beginPath(); g.moveTo(pts[0][0], -9); for (const p of pts) g.lineTo(p[0], p[1]); g.lineTo(pts[pts.length - 1][0], -9); g.closePath(); g.fillStyle = FLOOR; g.fill();
       if (ghosts) for (const t of trials) if (t !== lead && t.sense.hipX > a - 1 && t.sense.hipX < b + 1) { g.globalAlpha = t.done ? 0.07 : 0.17; drawGhost(g, t.body.pose()); }
       g.globalAlpha = 1;
+      if (line) drawFinish(g, line.x, line.faint);
       for (const p of plans) drawPlan(g, p);
       if (lead && lead.props) for (const p of lead.props) drawProp(g, p, blend);
       if (lead) { if (lead.body.help > 0 && !lead.body.limp) drawHarness(g, pose, lead.body.help, floor / scale); drawDummy(g, pose); }

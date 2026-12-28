@@ -36,7 +36,7 @@
   #sizer { position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; background: #fff; border: 1px solid #a3a8b3; border-radius: 99px; padding: 4px 16px; white-space: nowrap; } #sizer input { width: 150px; margin: 0; } #sizer b { min-width: 46px; }
   .tools { position: relative; display: flex; justify-content: center; gap: 4px; padding: 7px 6px max(7px, env(safe-area-inset-bottom)); background: #fff; border-top: 1px solid #a3a8b3; } .tools button { min-height: 42px; padding: 8px 16px; }
   .story .over, .story ~ .tools > :not(#unlife) { display: none; } [hidden] { display: none !important; }
-  @media (max-width: 620px) { .over { padding: 10px 10px 0; gap: 6px; } h1 { font-size: 20px; } .title p { font-size: 13px; } .bar { font-size: 12.5px; } .bar button { padding: 4px 9px; min-height: 32px; } .tools { gap: 0; font-size: 14px; justify-content: space-around; } .tools button { padding: 8px 9px; } .panel { width: 100%; } }
+  @media (max-width: 620px) { .over { padding: 10px 10px 0; gap: 6px; } h1 { font-size: 20px; } .title p { font-size: 13px; } .bar { font-size: 12.5px; } .bar button { padding: 4px 9px; min-height: 32px; } .tools { gap: 0; font-size: 14px; justify-content: space-around; } .tools button { padding: 8px 5px; } .panel { width: 100%; } }
 </style>
 </head>
 <body>
@@ -100,6 +100,7 @@
   <button id="t-box" aria-pressed="false">Box</button>
   <button id="t-ball" aria-pressed="false">Ball</button>
   <button id="t-ramp" aria-pressed="false">Ramp</button>
+  <button id="t-finish" aria-pressed="false">Finish</button>
   <button id="t-remove" aria-pressed="false">Remove</button>
   <button id="clear" disabled>Clear</button>
   <button id="unlife" hidden>Close life story</button>
@@ -591,6 +592,10 @@ globalThis.CM = { planck: globalThis.planck };
       }
 
       this._hurdles(s);
+      // Across the line: hips past it, a foot down past it, and still upright. A dive does not count.
+      if (this.finish && s.hipX >= this.finish && Math.abs(s.lean) < 0.6 && s.feet.some(f => f.down && f.x > this.finish)) {
+        this.crossed = this.finished = true; this.reason = 'crossed the line'; this.ending = 'finished'; this.distance = Math.max(this.distance, this.finish - this.startX);
+      }
       this.upright += dt * Math.max(0, 1 - Math.abs(s.lean) / 0.5);
       this.tall += dt * share(s.hipHeight, 0.6, 0.84);
       if (!s.feet[0].down && !s.feet[1].down) this.flight += dt;
@@ -600,8 +605,8 @@ globalThis.CM = { planck: globalThis.planck };
       for (let i = 0; i < n; i++) this.effort += s.speeds[i] * s.speeds[i] * dt / 2;
       this.ticks++;
 
-      if (s.time - this.progressAt > r.stallSeconds) { this.finished = true; this.reason = 'got stuck'; this.ending = 'stuck'; }
-      if (s.time >= r.maxSeconds) { this.finished = true; this.reason = 'finished his turn'; this.ending = 'finished'; }
+      if (!this.finished && s.time - this.progressAt > r.stallSeconds) { this.finished = true; this.reason = 'got stuck'; this.ending = 'stuck'; }
+      if (!this.finished && s.time >= Math.max(r.maxSeconds, (this.finish || 0) + 4)) { this.finished = true; this.reason = 'finished his turn'; this.ending = 'finished'; }
     }
 
     /* Without this, a box is a wall: everyone who reaches it scores the same, so nobody learns what helps.
@@ -640,7 +645,10 @@ globalThis.CM = { planck: globalThis.planck };
       const habits = { speed: Math.min(1, this.distance / secs / 3), upright: Math.min(1, this.upright / secs), knees: style.bendsKnee, arms: style.armsOpposite, heels: style.heelFirst, energy: 1 / (1 + this.effort / secs / 30) };
       // Letting go of a habit he had already learned costs up to half his score.
       for (const k in this.keep) score *= 1 - 0.5 * Math.min(1, Math.max(0, 0.95 * this.keep[k] - habits[k]) / (0.4 * this.keep[k]));
-      return { habits, score, bySide, parts: Object.assign({}, earned, kept), style, distance: this.distance, walked: this.stepped, steps: this.steps, time: this.time, fell: this.fell, slid: this.slid, flight: this.flight, posture: this.upright / secs, effort: this.effort / secs, reason: this.reason, ending: this.ending };
+      // The finish line. The bonus is more than anyone could earn on the way there, whatever the sliders say, so crossing
+      // always beats not crossing. Quicker is worth a little more.
+      if (this.crossed) score += (this.finish + 1) * (p.stepMetre * (1 + EXTRA * (c.knees + c.arms + c.heels)) + p.metre) + 50 * (this.hurdles || []).length + 20 + 3 * Math.max(0, 20 - this.time);
+      return { crossed: !!this.crossed, habits, score, bySide, parts: Object.assign({}, earned, kept), style, distance: this.distance, walked: this.stepped, steps: this.steps, time: this.time, fell: this.fell, slid: this.slid, flight: this.flight, posture: this.upright / secs, effort: this.effort / secs, reason: this.reason, ending: this.ending };
     }
   }
 
@@ -841,6 +849,7 @@ globalThis.CM = { planck: globalThis.planck };
 
       this.scorer = challenge.scorer(help, coach); this.scorer.keep = keep; // habits he has learned and should not lose
       this.scorer.hurdles = this.props.filter(p => p.fixed).map(p => { const half = p.kind === 'ramp' ? p.length / 2 : p.kind === 'ball' ? p.r : p.size / 2; return { from: p.x - half, to: p.x + half, high: p.kind === 'ramp' ? p.height : 2 * half, lift: 0, foot: 0, past: 0 }; });
+      this.scorer.finish = lesson && lesson.finish;
       this.brain = new CM.Brain(genes);
       this.sense = this.body.sense();
       this.tick = 0;
@@ -850,6 +859,7 @@ globalThis.CM = { planck: globalThis.planck };
     step() {
       const thinking = this.tick++ % THINK_EVERY === 0;
       if (thinking) this.sense = this.body.sense();
+      if (this.done && this.scorer.crossed && thinking) this.body.command(this.brain.think(this.sense)); // walk on past the line
       if (!this.done) {
         if (thinking) {
           const out = this.brain.think(this.sense);
@@ -1058,7 +1068,7 @@ globalThis.CM = { planck: globalThis.planck };
       this.world = Object.assign({}, CM.Physics.WORLD); // the lab's gravity and grip: everyone practises in the same lab
       this.peak = {}; this.keep = {}; this.habits = {}; this.was = {}; // how much he does each thing on the sliders
       // THE COURSE: everything you have put in the lab, plus your shoves. All fifty face all of it, together, every time.
-      this.items = []; this.shove = null; this.fixed = true; this.coped = undefined; this.hopeless = 0; this.rev = 0; // rev counts changes to the course
+      this.items = []; this.finish = null; this.shove = null; this.fixed = true; this.coped = undefined; this.hopeless = 0; this.rev = 0; // rev counts changes to the course
       this.familyBegan = 1;
       this.seed = this.newSeed();
     }
@@ -1099,7 +1109,7 @@ globalThis.CM = { planck: globalThis.planck };
     setWorld(world) { this.world = Object.assign({}, this.world, world); this.rejudge = true; this.stirNext = 0.05; }
 
     /* Objects are solid and full size from the moment they are placed. Your shoves wait until he can walk without the harness, then build up. */
-    course() { const shove = this.help > 0 ? null : this.shove; return !this.items.length && !shove ? null : { items: this.items.map(i => Object.assign({}, i)), shove: shove && Object.assign({}, shove) }; }
+    course() { const shove = this.help > 0 ? null : this.shove; return !this.items.length && !shove && !this.finish ? null : { finish: this.finish, items: this.items.map(i => Object.assign({}, i)), shove: shove && Object.assign({}, shove) }; }
     _changed() { this.rev++; this.rejudge = true; this.hopeless = 0; this.coped = undefined; }
     room(kind, x, but, size) { // is there space for this kind of object here?
       const half = (k, s) => (k === 'ramp' ? 0.75 : k === 'box' ? (s || 0.33) / 2 : 0.11), mine = half(kind, size);
@@ -1112,7 +1122,11 @@ globalThis.CM = { planck: globalThis.planck };
     }
     setFixed(on) { this.fixed = on; for (const i of this.items) i.fixed = on; this._changed(); }
     get full() { return this.items.length >= MOST_ITEMS; }
-    moveItem(id, x) { const i = this.items.find(q => q.id === id); if (i && Math.abs(i.x - x) > 0.02 && this.room(i.kind, x, id, i.size)) { i.x = x; this._changed(); return true; } return false; }
+    setFinish(x) { // the finish line: metres from the start, or null for none
+      if (x !== null && (x < 1.5 || x > 15)) return false;
+      this.finish = x === null ? null : Math.round(x * 100) / 100; this.fastest = undefined; this.lineCrossed = false; this._changed(); return true;
+    }
+    moveItem(id, x) { if (id === 'finish') return this.setFinish(x); const i = this.items.find(q => q.id === id); if (i && Math.abs(i.x - x) > 0.02 && this.room(i.kind, x, id, i.size)) { i.x = x; this._changed(); return true; } return false; }
     removeItem(id) { const n = this.items.length; this.items = this.items.filter(i => i.id !== id); if (this.items.length !== n) this._changed(); }
     shoved(size) { // size in newton-seconds, plus or minus for right or left
       const s = this.shove || { left: 0, right: 0, level: 0.1 }, side = size > 0 ? 'right' : 'left', was = s.left + s.right, n = Math.min(200, Math.abs(size));
@@ -1123,7 +1137,9 @@ globalThis.CM = { planck: globalThis.planck };
     mark(results) {
       if (!this.lesson || this.jobRev !== this.rev) return; // the course changed while they were out on it
       const s = this.lesson.shove && this.shove;
-      this.coped = results.filter(r => r.ending === 'finished').length;
+      const across = results.filter(r => r.crossed);
+      this.coped = this.lesson.finish ? across.length : results.filter(r => r.ending === 'finished').length; this.fastest = across.length ? Math.min(...across.map(r => r.time)) : undefined;
+      if (across.length && !this.lineCrossed) { this.lineCrossed = true; this.finds.push({ generation: this.generation, text: `First across the line at ${this.finish.toFixed(1)} metres` + (this.help > 0 ? ', on the harness' : '') }); }
       if (!s) return;
       if (this.coped >= results.length * 0.2) {
         this.hopeless = 0;
@@ -1154,10 +1170,10 @@ globalThis.CM = { planck: globalThis.planck };
       this.remember();
       this.mark(results);
       // Doing well on the harness? Loosen it a little.
-      const good = results.filter(r => r.ending === 'finished' && r.steps >= 8).length;
+      const good = results.filter(r => r.ending === 'finished' && (r.crossed || r.steps >= 8)).length;
       if (this.help > 0 && good >= results.length * 0.15) this.help = this.help < 0.04 ? 0 : this.help * 0.93;
       if (helped !== this.help) this.finds.push(...CM.Story.loosened(this.seenFinds, n, this.help));
-      if (this.help === this.evo.cfg.help && this.help > 0 && n - this.familyBegan >= PATIENCE && this.history.slice(-10).every(p => p.best < 2.5)) { this.familyBegan = n + 1; this.evo.startOver(); this.finds.push({ generation: n, text: 'Got nowhere, so 50 new random brains take over' }); }
+      if (this.help === this.evo.cfg.help && this.help > 0 && n - this.familyBegan >= PATIENCE && !this.coped && this.history.slice(-10).every(p => p.best < 2.5)) { this.familyBegan = n + 1; this.evo.startOver(); this.finds.push({ generation: n, text: 'Got nowhere, so 50 new random brains take over' }); }
       else this.evo.next(results.map(r => r.score), !this.help);
       if (this.stirNext) { this.evo.stir(this.stirNext); this.stirNext = 0; }
       this.seed = this.newSeed();
@@ -1170,12 +1186,12 @@ globalThis.CM = { planck: globalThis.planck };
     save() {
       const b = this.best;
       return {
-        generation: b.generation, score: b.score, distance: b.distance, reached: this.generation, record: this.record, help: this.help, familyBegan: this.familyBegan, history: this.history, coach: this.coach, world: this.world, items: this.items, shove: this.shove, fixed: this.fixed, finds: this.finds, genes: Array.from(b.genes),
+        generation: b.generation, score: b.score, distance: b.distance, reached: this.generation, record: this.record, help: this.help, familyBegan: this.familyBegan, history: this.history, coach: this.coach, world: this.world, items: this.items, finish: this.finish, shove: this.shove, fixed: this.fixed, finds: this.finds, genes: Array.from(b.genes),
         ability: b.ability, family: this.evo.save(), story: this.story.map(c => Object.assign({}, c, { genes: Array.from(c.genes) })),
       };
     }
     restore(d) {
-      this.fixed = d.fixed !== false; this.items = (d.items || []).map(i => Object.assign({}, i, { level: 1 })); this.shove = d.shove ? Object.assign({}, d.shove) : null;
+      this.finish = d.finish || null; this.fixed = d.fixed !== false; this.items = (d.items || []).map(i => Object.assign({}, i, { level: 1 })); this.shove = d.shove ? Object.assign({}, d.shove) : null;
       if (d.world) this.world = Object.assign({}, d.world);
       if (d.genes.length !== this.evo.size) this.evo = new CM.Evolution(d.genes.length, this.newSeed(), this.evo.cfg); // an older brain, wired one side at a time
       if (d.family) this.evo.resume(d.family, d.reached); else this.evo.startFrom(d.genes, d.reached);
@@ -1222,7 +1238,7 @@ globalThis.CM = { planck: globalThis.planck };
   function check(d) {
     const ok = d && d.kind === KIND && d.version === VERSION && genes(d.genes) && [d.generation, d.reached].every(whole) && [d.score, d.distance, d.record, d.help].every(num)
       && Array.isArray(d.history) && d.history.every(p => p && whole(p.generation) && [p.best, p.average, p.score].every(num))
-      && (d.ability == null || ability(d.ability)) && (d.family == null || (family(d.family) && d.family.recipe.length === d.genes.length)) && (d.coach == null || coach(d.coach)) && (d.world == null || world(d.world)) && (d.items == null || (Array.isArray(d.items) && d.items.length <= 6 && d.items.every(item))) && (d.shove == null || shove(d.shove)) && (d.finds == null || (Array.isArray(d.finds) && d.finds.every(find))) && (d.story == null || (Array.isArray(d.story) && d.story.every(chapter)));
+      && (d.ability == null || ability(d.ability)) && (d.family == null || (family(d.family) && d.family.recipe.length === d.genes.length)) && (d.coach == null || coach(d.coach)) && (d.world == null || world(d.world)) && (d.items == null || (Array.isArray(d.items) && d.items.length <= 6 && d.items.every(item))) && (d.finish == null || (num(d.finish) && d.finish >= 1.5 && d.finish <= 15)) && (d.shove == null || shove(d.shove)) && (d.finds == null || (Array.isArray(d.finds) && d.finds.every(find))) && (d.story == null || (Array.isArray(d.story) && d.story.every(chapter)));
     return ok ? d : null;
   }
   const pack = training => JSON.stringify(Object.assign({ kind: KIND, version: VERSION }, training.save()));
@@ -1357,6 +1373,14 @@ globalThis.CM = { planck: globalThis.planck };
     g.restore();
   }
   /* The full size of something that is still growing. */
+  /* A chequered post and strip. faint: only showing where it would go. */
+  function drawFinish(g, x, faint) {
+    const q = 0.06; g.save(); g.translate(x, 0); g.globalAlpha = faint ? 0.45 : 1;
+    g.fillStyle = INK; g.fillRect(-0.012, 0, 0.024, 2);
+    for (let i = 0; i < 6; i++) for (let j = 0; j < 4; j++) { g.fillStyle = (i + j) % 2 ? '#fff' : INK; g.fillRect(0.012 + i * q, 1.74 + j * q, q + 0.002, q + 0.002); }
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) { g.fillStyle = (i + j) % 2 ? '#fff' : INK; g.fillRect((i - 2) * q, -0.13 + j * q, q + 0.002, q + 0.002); }
+    g.restore();
+  }
   function drawPlan(g, p) {
     const ring = CM.Props.outline(p); g.save(); g.translate(p.x, p.y); g.setLineDash([0.035, 0.03]); g.lineWidth = 0.011; g.strokeStyle = '#4d525e'; g.beginPath();
     if (ring) { ring.forEach(q => g.lineTo(q[0], q[1])); g.closePath(); } else g.arc(0, 0, p.r, 0, TAU);
@@ -1411,7 +1435,7 @@ globalThis.CM = { planck: globalThis.planck };
       return { rows, cols: Math.ceil(n / rows) };
     }
 
-    _scene(g, w, h, cam, { trials, star: lead, ghosts, dt, level, ahead = 0.25, floorShare = 0.16, floorPx, blend = 1, arrow, hold, plans = [] }) {
+    _scene(g, w, h, cam, { trials, star: lead, ghosts, dt, level, ahead = 0.25, floorShare = 0.16, floorPx, blend = 1, arrow, hold, plans = [], line }) {
       const floor = h - (floorPx ? Math.min(floorPx, h * 0.45) : Math.max(h * floorShare, floorShare > 0.1 && h > 380 ? 104 : 30)), scale = Math.min(floor / 2.32, w / 2.2);
       const pose = lead && shown(lead.body.pose(), lead.before, blend), want = hold ? cam.camX : pose ? pose.pelvis.x + ahead : 0.6;
       cam.camX += (want - cam.camX) * (Math.abs(want - cam.camX) > 6 ? 1 : 1 - Math.exp(-dt * 6));
@@ -1429,6 +1453,7 @@ globalThis.CM = { planck: globalThis.planck };
       g.beginPath(); g.moveTo(pts[0][0], -9); for (const p of pts) g.lineTo(p[0], p[1]); g.lineTo(pts[pts.length - 1][0], -9); g.closePath(); g.fillStyle = FLOOR; g.fill();
       if (ghosts) for (const t of trials) if (t !== lead && t.sense.hipX > a - 1 && t.sense.hipX < b + 1) { g.globalAlpha = t.done ? 0.07 : 0.17; drawGhost(g, t.body.pose()); }
       g.globalAlpha = 1;
+      if (line) drawFinish(g, line.x, line.faint);
       for (const p of plans) drawPlan(g, p);
       if (lead && lead.props) for (const p of lead.props) drawProp(g, p, blend);
       if (lead) { if (lead.body.help > 0 && !lead.body.limp) drawHarness(g, pose, lead.body.help, floor / scale); drawDummy(g, pose); }
@@ -1526,7 +1551,7 @@ globalThis.CM = { planck: globalThis.planck };
 
   function begin(saved) {
     const old = training, coach = old && old.coach, world = old && old.world; training = new CM.Training(newSeed(), challenge);
-    if (saved) training.restore(saved); else if (coach) { training.coach = Object.assign({}, coach); training.world = Object.assign({}, world); training.fixed = old.fixed; training.items = old.items; } // the lab stays as you set it up
+    if (saved) training.restore(saved); else if (coach) { training.coach = Object.assign({}, coach); training.world = Object.assign({}, world); training.fixed = old.fixed; training.items = old.items; training.finish = old.finish; } // the lab stays as you set it up
     race = null; setView('crowd'); gather(); showCoach(); showLab(); shownFinds = -1;
     if (fast && !paused) practise();
   }
@@ -1626,8 +1651,8 @@ globalThis.CM = { planck: globalThis.planck };
   function draw(dt) {
     const star = view === 'crowd' ? lead : view === 'story' ? race[race.length - 1].trial : solo;
     if (view === 'story') stage.drawLanes({ runners: race.map(r => ({ trial: r.trial, title: r.title, note: laneNote(r.trial) })), dt, level: challenge.level });
-    else stage.draw({ trials: crowd.trials, star, ghosts: view === 'crowd', dt, level: challenge.level, floorPx: 70, blend: paused ? 1 : Math.min(1, owed / STEP), arrow: hand && hand.arrow, hold: !!hand || (paused && looking), plans: [...(view === 'crowd' ? plans() : []), ...ghost()] });
-    $('clear').disabled = !training.items.length; press('fixed', training.fixed);
+    else stage.draw({ trials: crowd.trials, star, ghosts: view === 'crowd', dt, level: challenge.level, floorPx: 70, blend: paused ? 1 : Math.min(1, owed / STEP), arrow: hand && hand.arrow, hold: !!hand || (paused && looking), plans: [...(view === 'crowd' ? plans() : []), ...ghost()], line: lineNow() });
+    $('clear').disabled = !training.items.length && !training.finish; press('fixed', training.fixed);
     if (performance.now() > noteUntil) $('message').hidden = true;
     const { best, story, history, generation } = training;
     $('crowd').disabled = !best && view === 'crowd'; $('save').disabled = !best; $('life').disabled = !story.length;
@@ -1662,8 +1687,9 @@ globalThis.CM = { planck: globalThis.planck };
     if (w.gravity !== 1) now.gravity = { name: w.gravity < 1 ? 'Weaker gravity' : 'Stronger gravity', level: 1, note: LAB.gravity.text(Math.round(w.gravity * 100)) };
     if (w.grip !== 1) now.grip = { name: w.grip < 1 ? 'A slippery floor' : 'A grippy floor', level: 1, note: LAB.grip.text(Math.round(w.grip * 100)) };
     const { items, shove, help, coped } = training, count = k => { const n = items.filter(i => i.kind === k).length, w = k === 'box' && n > 1 ? 'boxes' : k + (n > 1 ? 's' : ''); return n ? [`${n} ${w}`] : []; };
-    const stayed = coped === undefined ? '' : ` ${coped} of 50 got through everything.`, wait = 'Joins in once he can walk without the harness.';
+    const stayed = coped === undefined ? '' : (training.finish ? ` ${coped} of 50 crossed the line.` : ` ${coped} of 50 got through everything.`), wait = 'Joins in once he can walk without the harness.';
     if (items.length) now.items = { name: [...count('box'), ...count('ball'), ...count('ramp')].join(', '), level: (coped || 0) / 50, note: stayed.trim() || 'Waiting for the first results.' };
+    if (training.finish) now.finish = { name: `Finish line at ${training.finish.toFixed(1)} m`, level: (coped || 0) / 50, note: coped === undefined ? 'Waiting for the first results.' : `${coped} of 50 crossed it.` + (training.fastest ? ` Fastest: ${training.fastest.toFixed(1)} seconds.` : '') };
     if (shove) now.shove = { name: 'Your shoves', level: help ? 0 : shove.level, stop: true, note: help ? wait : `${Math.round(shove.level * 100)}% as hard as you.` + (items.length ? '' : stayed.replace('got through everything', 'stayed up')) };
     const last = training.history[training.history.length - 1]; for (const k of ['gravity', 'grip']) if (now[k] && last && last.stayed !== undefined) now[k].note += `, ${last.stayed} of 50 stayed up`;
     $('lessons').hidden = !Object.keys(now).length;
@@ -1739,6 +1765,12 @@ globalThis.CM = { planck: globalThis.planck };
     if (hand || view === 'story' || e.button > 0) return;
     const at = where(e), [x, y] = stage.toLab(...at), slack = e.pointerType === 'touch' ? 0.12 : 0.05;
     if (KINDS.includes(tool)) return place(tool, x);
+    if (training.finish && (tool === 'grab' || tool === 'remove') && Math.abs(x - training.finish) < slack + 0.06 + (y > 1.7 ? 0.35 : 0) && y < 2.05 && !(view === 'crowd' ? pickItem(x, y, slack) : solo.pick(x, y, slack))) {
+      if (tool === 'remove') { training.setFinish(null); if (view === 'crowd') restart(); return; }
+      hand = { kind: 'move', at, id: e.pointerId, item: 'finish', x: training.finish, offset: training.finish - x };
+      try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* the pointer has already gone */ }
+      canvas.classList.add('holding'); return;
+    }
     if (paused && tool === 'grab' && !(view === 'crowd' ? pickItem(x, y, slack) : solo.pick(x, y, slack, true))) { // nothing there: slide the view along the floor
       looking = true; hand = { kind: 'look', at, id: e.pointerId, from: at[0], cam: stage.camX };
       try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* the pointer has already gone */ }
@@ -1782,7 +1814,11 @@ globalThis.CM = { planck: globalThis.planck };
   canvas.onpointercancel = dropHand;
   canvas.onkeydown = e => { const way = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!way || view === 'story') return; e.preventDefault(); if (paused) return look(stage.camX + way * 0.5); if (view === 'crowd') return shoveAll('torso', way * 60, 0); const b = solo.body.parts.torso, c = b.getWorldCenter(); solo.push({ body: b }, c.x, c.y, way * 60, 0); training.shoved(way * 60); };
 
-  const KINDS = ['box', 'ball', 'ramp'], TOOLS = ['grab', 'push', 'remove', ...KINDS];
+  const lineNow = () => {
+    if (tool === 'finish' && view !== 'story') return { x: hover ? stage.toLab(...hover)[0] : stage.camX + 0.6, faint: true };
+    return hand && hand.item === 'finish' ? { x: hand.x, faint: true } : training.finish ? { x: training.finish } : null;
+  };
+  const KINDS = ['box', 'ball', 'ramp', 'finish'], TOOLS = ['grab', 'push', 'remove', ...KINDS];
   let boxSize = 0.2, hover = null;
   const showSize = () => put('v-size', `${Math.round(boxSize * 100)} cm`);
   $('l-size').oninput = () => { boxSize = +$('l-size').value / 100; hover = null; showSize(); }; showSize();
@@ -1791,16 +1827,20 @@ globalThis.CM = { planck: globalThis.planck };
   function choose(next) { tool = next; hover = null; $('sizer').hidden = tool !== 'box'; for (const t of TOOLS) press('t-' + t, t === tool); }
   for (const t of TOOLS) $('t-' + t).onclick = () => {
     if (view === 'story') return; dropHand(); choose(t);
-    if (KINDS.includes(t)) say(training.full ? 'Six objects is the most the lab can hold. Remove something first.' : `Now tap the floor where you want the ${t}.`);
+    if (KINDS.includes(t)) say(t === 'finish' ? 'Now tap the floor where you want the finish line. Just past a box works well.' : training.full ? 'Six objects is the most the lab can hold. Remove something first.' : `Now tap the floor where you want the ${t}.`);
   };
   function place(kind, x) {
+    if (kind === 'finish') {
+      if (!training.setFinish(x)) return say('The finish line has to be between 1.5 and 15 metres from the start.');
+      choose('grab'); if (view === 'crowd') restart(); return say(`Finish line at ${training.finish.toFixed(1)} metres. Crossing it on his feet is now worth more than anything else.`);
+    }
     if (training.full) return say('Six objects is the most the lab can hold. Remove something first.');
     if (!training.room(kind, x, 0, boxSize)) return say('There is no room there. Leave a gap, and keep clear of the start line.');
     const item = training.addItem(kind, x, boxSize), how = training.fixed ? ', fixed to the floor' : ''; choose('grab');
     if (view === 'crowd') { restart(); say(`Placed${how}. All fifty now face it.`); }
     else { solo.add(item); say(`Placed${how}. The whole crowd will practise with it too.`); }
   }
-  $('clear').onclick = () => { for (const i of [...training.items]) training.removeItem(i.id); if (solo) for (const p of [...solo.props]) solo.remove(p); if (view === 'crowd') restart(); };
+  $('clear').onclick = () => { if (training.finish) training.setFinish(null); for (const i of [...training.items]) training.removeItem(i.id); if (solo) for (const p of [...solo.props]) solo.remove(p); if (view === 'crowd') restart(); };
 
   /* ---------- The lab itself: gravity, grip and slow motion ---------- */
   const LAB = {

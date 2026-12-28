@@ -36,7 +36,7 @@
   #sizer { position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; background: #fff; border: 1px solid #a3a8b3; border-radius: 99px; padding: 4px 16px; white-space: nowrap; } #sizer input { width: 150px; margin: 0; } #sizer b { min-width: 46px; }
   .tools { position: relative; display: flex; justify-content: center; gap: 4px; padding: 7px 6px max(7px, env(safe-area-inset-bottom)); background: #fff; border-top: 1px solid #a3a8b3; } .tools button { min-height: 42px; padding: 8px 16px; }
   .story .over, .story ~ .tools > :not(#unlife) { display: none; } [hidden] { display: none !important; }
-  @media (max-width: 620px) { .over { padding: 10px 10px 0; gap: 6px; } h1 { font-size: 20px; } .title p { font-size: 13px; } .bar { font-size: 12.5px; } .bar button { padding: 4px 9px; min-height: 32px; } .tools { gap: 0; font-size: 14px; justify-content: space-around; } .tools button { padding: 8px 9px; } .panel { width: 100%; } }
+  @media (max-width: 620px) { .over { padding: 10px 10px 0; gap: 6px; } h1 { font-size: 20px; } .title p { font-size: 13px; } .bar { font-size: 12.5px; } .bar button { padding: 4px 9px; min-height: 32px; } .tools { gap: 0; font-size: 14px; justify-content: space-around; } .tools button { padding: 8px 5px; } .panel { width: 100%; } }
 </style>
 </head>
 <body>
@@ -100,6 +100,7 @@
   <button id="t-box" aria-pressed="false">Box</button>
   <button id="t-ball" aria-pressed="false">Ball</button>
   <button id="t-ramp" aria-pressed="false">Ramp</button>
+  <button id="t-finish" aria-pressed="false">Finish</button>
   <button id="t-remove" aria-pressed="false">Remove</button>
   <button id="clear" disabled>Clear</button>
   <button id="unlife" hidden>Close life story</button>

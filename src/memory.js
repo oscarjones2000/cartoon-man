@@ -27,7 +27,7 @@
   function check(d) {
     const ok = d && d.kind === KIND && d.version === VERSION && genes(d.genes) && [d.generation, d.reached].every(whole) && [d.score, d.distance, d.record, d.help].every(num)
       && Array.isArray(d.history) && d.history.every(p => p && whole(p.generation) && [p.best, p.average, p.score].every(num))
-      && (d.ability == null || ability(d.ability)) && (d.family == null || (family(d.family) && d.family.recipe.length === d.genes.length)) && (d.coach == null || coach(d.coach)) && (d.world == null || world(d.world)) && (d.items == null || (Array.isArray(d.items) && d.items.length <= 6 && d.items.every(item))) && (d.shove == null || shove(d.shove)) && (d.finds == null || (Array.isArray(d.finds) && d.finds.every(find))) && (d.story == null || (Array.isArray(d.story) && d.story.every(chapter)));
+      && (d.ability == null || ability(d.ability)) && (d.family == null || (family(d.family) && d.family.recipe.length === d.genes.length)) && (d.coach == null || coach(d.coach)) && (d.world == null || world(d.world)) && (d.items == null || (Array.isArray(d.items) && d.items.length <= 6 && d.items.every(item))) && (d.finish == null || (num(d.finish) && d.finish >= 1.5 && d.finish <= 15)) && (d.shove == null || shove(d.shove)) && (d.finds == null || (Array.isArray(d.finds) && d.finds.every(find))) && (d.story == null || (Array.isArray(d.story) && d.story.every(chapter)));
     return ok ? d : null;
   }
   const pack = training => JSON.stringify(Object.assign({ kind: KIND, version: VERSION }, training.save()));

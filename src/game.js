@@ -18,7 +18,7 @@
 
   function begin(saved) {
     const old = training, coach = old && old.coach, world = old && old.world; training = new CM.Training(newSeed(), challenge);
-    if (saved) training.restore(saved); else if (coach) { training.coach = Object.assign({}, coach); training.world = Object.assign({}, world); training.fixed = old.fixed; training.items = old.items; } // the lab stays as you set it up
+    if (saved) training.restore(saved); else if (coach) { training.coach = Object.assign({}, coach); training.world = Object.assign({}, world); training.fixed = old.fixed; training.items = old.items; training.finish = old.finish; } // the lab stays as you set it up
     race = null; setView('crowd'); gather(); showCoach(); showLab(); shownFinds = -1;
     if (fast && !paused) practise();
   }
@@ -118,8 +118,8 @@
   function draw(dt) {
     const star = view === 'crowd' ? lead : view === 'story' ? race[race.length - 1].trial : solo;
     if (view === 'story') stage.drawLanes({ runners: race.map(r => ({ trial: r.trial, title: r.title, note: laneNote(r.trial) })), dt, level: challenge.level });
-    else stage.draw({ trials: crowd.trials, star, ghosts: view === 'crowd', dt, level: challenge.level, floorPx: 70, blend: paused ? 1 : Math.min(1, owed / STEP), arrow: hand && hand.arrow, hold: !!hand || (paused && looking), plans: [...(view === 'crowd' ? plans() : []), ...ghost()] });
-    $('clear').disabled = !training.items.length; press('fixed', training.fixed);
+    else stage.draw({ trials: crowd.trials, star, ghosts: view === 'crowd', dt, level: challenge.level, floorPx: 70, blend: paused ? 1 : Math.min(1, owed / STEP), arrow: hand && hand.arrow, hold: !!hand || (paused && looking), plans: [...(view === 'crowd' ? plans() : []), ...ghost()], line: lineNow() });
+    $('clear').disabled = !training.items.length && !training.finish; press('fixed', training.fixed);
     if (performance.now() > noteUntil) $('message').hidden = true;
     const { best, story, history, generation } = training;
     $('crowd').disabled = !best && view === 'crowd'; $('save').disabled = !best; $('life').disabled = !story.length;
@@ -154,8 +154,9 @@
     if (w.gravity !== 1) now.gravity = { name: w.gravity < 1 ? 'Weaker gravity' : 'Stronger gravity', level: 1, note: LAB.gravity.text(Math.round(w.gravity * 100)) };
     if (w.grip !== 1) now.grip = { name: w.grip < 1 ? 'A slippery floor' : 'A grippy floor', level: 1, note: LAB.grip.text(Math.round(w.grip * 100)) };
     const { items, shove, help, coped } = training, count = k => { const n = items.filter(i => i.kind === k).length, w = k === 'box' && n > 1 ? 'boxes' : k + (n > 1 ? 's' : ''); return n ? [`${n} ${w}`] : []; };
-    const stayed = coped === undefined ? '' : ` ${coped} of 50 got through everything.`, wait = 'Joins in once he can walk without the harness.';
+    const stayed = coped === undefined ? '' : (training.finish ? ` ${coped} of 50 crossed the line.` : ` ${coped} of 50 got through everything.`), wait = 'Joins in once he can walk without the harness.';
     if (items.length) now.items = { name: [...count('box'), ...count('ball'), ...count('ramp')].join(', '), level: (coped || 0) / 50, note: stayed.trim() || 'Waiting for the first results.' };
+    if (training.finish) now.finish = { name: `Finish line at ${training.finish.toFixed(1)} m`, level: (coped || 0) / 50, note: coped === undefined ? 'Waiting for the first results.' : `${coped} of 50 crossed it.` + (training.fastest ? ` Fastest: ${training.fastest.toFixed(1)} seconds.` : '') };
     if (shove) now.shove = { name: 'Your shoves', level: help ? 0 : shove.level, stop: true, note: help ? wait : `${Math.round(shove.level * 100)}% as hard as you.` + (items.length ? '' : stayed.replace('got through everything', 'stayed up')) };
     const last = training.history[training.history.length - 1]; for (const k of ['gravity', 'grip']) if (now[k] && last && last.stayed !== undefined) now[k].note += `, ${last.stayed} of 50 stayed up`;
     $('lessons').hidden = !Object.keys(now).length;
@@ -231,6 +232,12 @@
     if (hand || view === 'story' || e.button > 0) return;
     const at = where(e), [x, y] = stage.toLab(...at), slack = e.pointerType === 'touch' ? 0.12 : 0.05;
     if (KINDS.includes(tool)) return place(tool, x);
+    if (training.finish && (tool === 'grab' || tool === 'remove') && Math.abs(x - training.finish) < slack + 0.06 + (y > 1.7 ? 0.35 : 0) && y < 2.05 && !(view === 'crowd' ? pickItem(x, y, slack) : solo.pick(x, y, slack))) {
+      if (tool === 'remove') { training.setFinish(null); if (view === 'crowd') restart(); return; }
+      hand = { kind: 'move', at, id: e.pointerId, item: 'finish', x: training.finish, offset: training.finish - x };
+      try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* the pointer has already gone */ }
+      canvas.classList.add('holding'); return;
+    }
     if (paused && tool === 'grab' && !(view === 'crowd' ? pickItem(x, y, slack) : solo.pick(x, y, slack, true))) { // nothing there: slide the view along the floor
       looking = true; hand = { kind: 'look', at, id: e.pointerId, from: at[0], cam: stage.camX };
       try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* the pointer has already gone */ }
@@ -274,7 +281,11 @@
   canvas.onpointercancel = dropHand;
   canvas.onkeydown = e => { const way = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!way || view === 'story') return; e.preventDefault(); if (paused) return look(stage.camX + way * 0.5); if (view === 'crowd') return shoveAll('torso', way * 60, 0); const b = solo.body.parts.torso, c = b.getWorldCenter(); solo.push({ body: b }, c.x, c.y, way * 60, 0); training.shoved(way * 60); };
 
-  const KINDS = ['box', 'ball', 'ramp'], TOOLS = ['grab', 'push', 'remove', ...KINDS];
+  const lineNow = () => {
+    if (tool === 'finish' && view !== 'story') return { x: hover ? stage.toLab(...hover)[0] : stage.camX + 0.6, faint: true };
+    return hand && hand.item === 'finish' ? { x: hand.x, faint: true } : training.finish ? { x: training.finish } : null;
+  };
+  const KINDS = ['box', 'ball', 'ramp', 'finish'], TOOLS = ['grab', 'push', 'remove', ...KINDS];
   let boxSize = 0.2, hover = null;
   const showSize = () => put('v-size', `${Math.round(boxSize * 100)} cm`);
   $('l-size').oninput = () => { boxSize = +$('l-size').value / 100; hover = null; showSize(); }; showSize();
@@ -283,16 +294,20 @@
   function choose(next) { tool = next; hover = null; $('sizer').hidden = tool !== 'box'; for (const t of TOOLS) press('t-' + t, t === tool); }
   for (const t of TOOLS) $('t-' + t).onclick = () => {
     if (view === 'story') return; dropHand(); choose(t);
-    if (KINDS.includes(t)) say(training.full ? 'Six objects is the most the lab can hold. Remove something first.' : `Now tap the floor where you want the ${t}.`);
+    if (KINDS.includes(t)) say(t === 'finish' ? 'Now tap the floor where you want the finish line. Just past a box works well.' : training.full ? 'Six objects is the most the lab can hold. Remove something first.' : `Now tap the floor where you want the ${t}.`);
   };
   function place(kind, x) {
+    if (kind === 'finish') {
+      if (!training.setFinish(x)) return say('The finish line has to be between 1.5 and 15 metres from the start.');
+      choose('grab'); if (view === 'crowd') restart(); return say(`Finish line at ${training.finish.toFixed(1)} metres. Crossing it on his feet is now worth more than anything else.`);
+    }
     if (training.full) return say('Six objects is the most the lab can hold. Remove something first.');
     if (!training.room(kind, x, 0, boxSize)) return say('There is no room there. Leave a gap, and keep clear of the start line.');
     const item = training.addItem(kind, x, boxSize), how = training.fixed ? ', fixed to the floor' : ''; choose('grab');
     if (view === 'crowd') { restart(); say(`Placed${how}. All fifty now face it.`); }
     else { solo.add(item); say(`Placed${how}. The whole crowd will practise with it too.`); }
   }
-  $('clear').onclick = () => { for (const i of [...training.items]) training.removeItem(i.id); if (solo) for (const p of [...solo.props]) solo.remove(p); if (view === 'crowd') restart(); };
+  $('clear').onclick = () => { if (training.finish) training.setFinish(null); for (const i of [...training.items]) training.removeItem(i.id); if (solo) for (const p of [...solo.props]) solo.remove(p); if (view === 'crowd') restart(); };
 
   /* ---------- The lab itself: gravity, grip and slow motion ---------- */
   const LAB = {

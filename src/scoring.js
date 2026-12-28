@@ -102,6 +102,10 @@
       }
 
       this._hurdles(s);
+      // Across the line: hips past it, a foot down past it, and still upright. A dive does not count.
+      if (this.finish && s.hipX >= this.finish && Math.abs(s.lean) < 0.6 && s.feet.some(f => f.down && f.x > this.finish)) {
+        this.crossed = this.finished = true; this.reason = 'crossed the line'; this.ending = 'finished'; this.distance = Math.max(this.distance, this.finish - this.startX);
+      }
       this.upright += dt * Math.max(0, 1 - Math.abs(s.lean) / 0.5);
       this.tall += dt * share(s.hipHeight, 0.6, 0.84);
       if (!s.feet[0].down && !s.feet[1].down) this.flight += dt;
@@ -111,8 +115,8 @@
       for (let i = 0; i < n; i++) this.effort += s.speeds[i] * s.speeds[i] * dt / 2;
       this.ticks++;
 
-      if (s.time - this.progressAt > r.stallSeconds) { this.finished = true; this.reason = 'got stuck'; this.ending = 'stuck'; }
-      if (s.time >= r.maxSeconds) { this.finished = true; this.reason = 'finished his turn'; this.ending = 'finished'; }
+      if (!this.finished && s.time - this.progressAt > r.stallSeconds) { this.finished = true; this.reason = 'got stuck'; this.ending = 'stuck'; }
+      if (!this.finished && s.time >= Math.max(r.maxSeconds, (this.finish || 0) + 4)) { this.finished = true; this.reason = 'finished his turn'; this.ending = 'finished'; }
     }
 
     /* Without this, a box is a wall: everyone who reaches it scores the same, so nobody learns what helps.
@@ -151,7 +155,10 @@
       const habits = { speed: Math.min(1, this.distance / secs / 3), upright: Math.min(1, this.upright / secs), knees: style.bendsKnee, arms: style.armsOpposite, heels: style.heelFirst, energy: 1 / (1 + this.effort / secs / 30) };
       // Letting go of a habit he had already learned costs up to half his score.
       for (const k in this.keep) score *= 1 - 0.5 * Math.min(1, Math.max(0, 0.95 * this.keep[k] - habits[k]) / (0.4 * this.keep[k]));
-      return { habits, score, bySide, parts: Object.assign({}, earned, kept), style, distance: this.distance, walked: this.stepped, steps: this.steps, time: this.time, fell: this.fell, slid: this.slid, flight: this.flight, posture: this.upright / secs, effort: this.effort / secs, reason: this.reason, ending: this.ending };
+      // The finish line. The bonus is more than anyone could earn on the way there, whatever the sliders say, so crossing
+      // always beats not crossing. Quicker is worth a little more.
+      if (this.crossed) score += (this.finish + 1) * (p.stepMetre * (1 + EXTRA * (c.knees + c.arms + c.heels)) + p.metre) + 50 * (this.hurdles || []).length + 20 + 3 * Math.max(0, 20 - this.time);
+      return { crossed: !!this.crossed, habits, score, bySide, parts: Object.assign({}, earned, kept), style, distance: this.distance, walked: this.stepped, steps: this.steps, time: this.time, fell: this.fell, slid: this.slid, flight: this.flight, posture: this.upright / secs, effort: this.effort / secs, reason: this.reason, ending: this.ending };
     }
   }
 

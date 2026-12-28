@@ -27,6 +27,7 @@
 
       this.scorer = challenge.scorer(help, coach); this.scorer.keep = keep; // habits he has learned and should not lose
       this.scorer.hurdles = this.props.filter(p => p.fixed).map(p => { const half = p.kind === 'ramp' ? p.length / 2 : p.kind === 'ball' ? p.r : p.size / 2; return { from: p.x - half, to: p.x + half, high: p.kind === 'ramp' ? p.height : 2 * half, lift: 0, foot: 0, past: 0 }; });
+      this.scorer.finish = lesson && lesson.finish;
       this.brain = new CM.Brain(genes);
       this.sense = this.body.sense();
       this.tick = 0;
@@ -36,6 +37,7 @@
     step() {
       const thinking = this.tick++ % THINK_EVERY === 0;
       if (thinking) this.sense = this.body.sense();
+      if (this.done && this.scorer.crossed && thinking) this.body.command(this.brain.think(this.sense)); // walk on past the line
       if (!this.done) {
         if (thinking) {
           const out = this.brain.think(this.sense);
