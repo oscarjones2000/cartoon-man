@@ -14,6 +14,7 @@
   let solo = null, tool = 'grab', hand = null, tempo = 1, // the dummy you can poke, the chosen tool, your hand, the speed of time
      race = null, raceRest = 0;
   let paused = false, fast = paceStep > 0, shownFinds = -1, crew = null, busy = false, saveFailed = false, savedAt = 0;
+  let asleep = true; // while the front door or the game is showing, the sandbox stops completely
   let owed = 0, hoverX = null, resetArmed = 0, noteUntil = 0;
 
   function begin(saved) {
@@ -68,10 +69,10 @@
 
   /* Learn faster: whole generations run on the spare processor cores while the screen carries on at normal speed. */
   async function practise() {
-    if (busy) return; busy = true;
+    if (busy || asleep) return; busy = true;
     try {
       if (!crew) { crew = new CM.Crew(); crew.setRate(pace()); }
-      while (fast && !paused) {
+      while (fast && !paused && !asleep) {
         const t = training, first = await crew.run(t.jobs(), 'walk');
         if (t !== training) continue;
         const results = t.together(first, await crew.run(t.more(), 'walk'));
@@ -82,7 +83,7 @@
       }
     } catch (e) { fast = false; crew = null; paceStep = 0; showLab(); say('This browser will not allow background practice, so he will learn at normal speed.', true); }
     busy = false;
-    if (fast && !paused) practise();
+    if (fast && !paused && !asleep) practise();
   }
 
   function startSolo() { const from = view === 'trained' ? builtIn : training.best; solo = new CM.Sandbox(from.genes, newSeed(), training.world, training.items.map(i => CM.Props.build(i, 1))); solo.of = from; if (hand) dropHand(); }
@@ -107,6 +108,7 @@
 
   let before = performance.now();
   function frame(now) {
+    if (asleep) return;
     const dt = Math.min(0.05, (now - before) / 1000); before = now;
     if (!paused) {
       const until = performance.now() + 14, slow = tempo < 1;
@@ -427,6 +429,6 @@
     $('carry').onclick = () => { $('carry').hidden = true; begin(earlier); autosave(); say(`Welcome back. He remembers everything up to generation ${earlier.reached - 1}.`); };
   }
   for (const [target, event] of [[window, 'pagehide'], [document, 'visibilitychange']]) target.addEventListener(event, () => { if (event === 'pagehide' || document.hidden) autosave(); });
-  requestAnimationFrame(frame);
+  CM.Lab = { sleep(on) { if (on === asleep) return; asleep = on; if (on) return autosave(); before = performance.now(); owed = 0; requestAnimationFrame(frame); if (fast && !paused) practise(); } };
   CM.debug = { stage, state: () => ({ training, crowd, solo, race, view, paused, fast, busy, crew }) };
 })(globalThis.CM);

@@ -2,6 +2,8 @@
 
 **To open:** download `index.html` and double-click it. Nothing to install, and no internet needed.
 
+The front door offers **Play** (level 1 of the game with the Professor) and **Sandbox** (the full lab). They keep separate dummies.
+
 He starts from nothing every time you open it, and you watch fifty beginners at once try, fall and improve.
 The sliders under **Coach** change what earns points, and he adapts while you watch.
 There is one lab: every box, ball, ramp and shove you add is faced by all fifty, together, in the same place every time.
@@ -40,6 +42,8 @@ Edit the files in `src`, not `index.html`, then run `node tools/build.js`.
 | `src/evolution.js`, `src/training.js`, `src/trial.js` | Breeding, generations, and one attempt |
 | `src/crew.js` | Background helpers for "Learn faster" |
 | `src/story.js`, `src/memory.js` | Plain-English descriptions, and saving |
+| `src/play.js` | The game: guess, watch, coach, practise |
+| `src/lines.js` | Everything the Professor and Dummy say. Change the jokes here |
 | `src/sandbox.js` | The dummy you can poke, and the boxes, balls and ramps |
 | `src/drawing.js`, `src/game.js`, `src/page.html` | Pictures, buttons and page |
 
