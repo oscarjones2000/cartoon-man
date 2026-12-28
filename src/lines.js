@@ -42,7 +42,7 @@
     opens: [[P('The next level is open. It is harder, naturally. I designed it on a Monday.'), D('I was hoping for a rest.')], [P('Another level is open. You may go there, or stay here where it is safe and boring.')]],
     level: [
       [P('Back to the flag. Nothing in the way, and still they manage to trip.')],
-      [P('Level two. I have put a box in the way. It is twelve centimetres tall and has done nothing wrong.'), D('It is looking at me.'), P('He still remembers how to walk. He has simply never met furniture. How many will get over it and reach the flag?')],
+      [P('Level two. I have put a box in the way. It is twenty centimetres tall, about a stair, and has done nothing wrong.'), D('It is looking at me.'), P('He still remembers how to walk. He has simply never met furniture. How many will get over it and reach the flag?')],
       [P('Level three. Two boxes. The second is taller, because I had a spare.'), D('You could have kept it.'), P('How many will get past both?')],
     ],
     end: [[P('That is every level I have. You have finished my life\'s work in an afternoon. I am not upset.'), D('He is a bit upset.')]],

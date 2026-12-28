@@ -2116,7 +2116,7 @@ globalThis.CM = { planck: globalThis.planck };
     opens: [[P('The next level is open. It is harder, naturally. I designed it on a Monday.'), D('I was hoping for a rest.')], [P('Another level is open. You may go there, or stay here where it is safe and boring.')]],
     level: [
       [P('Back to the flag. Nothing in the way, and still they manage to trip.')],
-      [P('Level two. I have put a box in the way. It is twelve centimetres tall and has done nothing wrong.'), D('It is looking at me.'), P('He still remembers how to walk. He has simply never met furniture. How many will get over it and reach the flag?')],
+      [P('Level two. I have put a box in the way. It is twenty centimetres tall, about a stair, and has done nothing wrong.'), D('It is looking at me.'), P('He still remembers how to walk. He has simply never met furniture. How many will get over it and reach the flag?')],
       [P('Level three. Two boxes. The second is taller, because I had a spare.'), D('You could have kept it.'), P('How many will get past both?')],
     ],
     end: [[P('That is every level I have. You have finished my life\'s work in an afternoon. I am not upset.'), D('He is a bit upset.')]],
@@ -2137,8 +2137,8 @@ globalThis.CM = { planck: globalThis.planck };
      Try a new one out before adding it: he could not learn the ramp at all. */
   const LEVELS = [
     { name: 'The flag', flag: 4, boxes: [] },
-    { name: 'The small box', flag: 4.5, boxes: [[2.5, 0.12]] },
-    { name: 'Two boxes', flag: 5.5, boxes: [[2.3, 0.1], [4, 0.15]] },
+    { name: 'The box', flag: 4.5, boxes: [[2.5, 0.2]] },
+    { name: 'Two boxes', flag: 6, boxes: [[2.3, 0.2], [4.2, 0.25]] },
   ];
   const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { /* not remembered */ } return null; };
   const stage = new D.Stage($('g-stage'));

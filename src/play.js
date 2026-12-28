@@ -9,8 +9,8 @@
      Try a new one out before adding it: he could not learn the ramp at all. */
   const LEVELS = [
     { name: 'The flag', flag: 4, boxes: [] },
-    { name: 'The small box', flag: 4.5, boxes: [[2.5, 0.12]] },
-    { name: 'Two boxes', flag: 5.5, boxes: [[2.3, 0.1], [4, 0.15]] },
+    { name: 'The box', flag: 4.5, boxes: [[2.5, 0.2]] },
+    { name: 'Two boxes', flag: 6, boxes: [[2.3, 0.2], [4.2, 0.25]] },
   ];
   const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { /* not remembered */ } return null; };
   const stage = new D.Stage($('g-stage'));
