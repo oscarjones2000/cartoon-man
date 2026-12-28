@@ -106,7 +106,7 @@
     course() { const shove = this.help > 0 ? null : this.shove; return !this.items.length && !shove && !this.finish ? null : { finish: this.finish, items: this.items.map(i => Object.assign({}, i)), shove: shove && Object.assign({}, shove) }; }
     _changed() { this.calm(); this.rev++; this.rejudge = true; this.hopeless = 0; this.coped = undefined; }
     room(kind, x, but, size) { // is there space for this kind of object here?
-      const half = (k, s) => (k === 'ramp' ? 0.75 : k === 'box' ? (s || 0.33) / 2 : 0.11), mine = half(kind, size);
+      const half = (k, s) => (k === 'ramp' ? 1 : k === 'box' ? (s || 0.33) / 2 : 0.11), mine = half(kind, size);
       return x - mine > 0.7 && x < 15 && !this.items.some(i => i.id !== but && Math.abs(i.x - x) < half(i.kind, i.wide || i.size) + mine);
     }
     addItem(kind, x, size, wide) {

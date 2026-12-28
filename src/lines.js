@@ -21,6 +21,12 @@
     close: [[P('Your guess was very close. Irritatingly so.')], [P('Close. You looked at the evidence, didn\'t you? Nobody ever does that.')]],
     high: [[P('You guessed too high. Optimism. We had some of that here once.')], [P('Fewer than you thought. Wrong guesses are how science works. We are doing an enormous amount of science.')]],
     low: [[P('More than you thought. He would be hurt, if he had feelings.'), D('I have one. It is hurt.')], [P('You guessed too low. Never underestimate a dummy. I did, and now I have fifty.')]],
+    // Did the last piece of advice work? both: he did it more AND more reached the flag. habit: he did it more, but no more reached the flag. no: he did not do it more
+    effect: {
+      both: [[P('He took your advice, and more of them got there. It may even have been because of you. Hard to be sure from one try.')], [P('More of what you asked for, and more at the flag. Promising. Do it twice and I might believe it.')]],
+      habit: [[P('He did exactly what you asked. It did not help. That is useful to know, and mildly funny.')], [P('Advice taken, no more of them arrived. Perhaps something else is the problem. Look at how they fall.')]],
+      no: [[P('He has not really taken your advice yet. He is thinking about it. Slowly.')], [P('Your advice has gone in one ear. He does not have ears. Give it another round.')]],
+    },
     // What went wrong for most of those who missed the flag
     why: {
       backwards: [[P('Most of the others leaned back too far and toppled over. Your feet need to stay under your middle. His had other plans.')]],
@@ -33,6 +39,12 @@
     learn: [[P('Here is the clever bit. The best ones are mixed together to make the next fifty. The rest are thanked for their time.')], [P('Every new dummy is copied from the good ones, with small mistakes added on purpose. Now and then, a mistake is an improvement. That is how you got here too.')],
       [P('Nobody shows him how to walk. He tries, he falls, and whatever scored best is kept. Lots of real computers learn like this, with less falling.')], [D('Is this the bit where I practise?'), P('This is the bit where you fall over where nobody can see.'), D('Kind of you.')], [P('More practice. It will not always go up. Learning wobbles, much like him.')]],
     chosen: { speed: [[D('Faster. Towards the thing I fall over near. Understood.')]], knees: [[D('Knees up. How festive.')]], upright: [[D('Stand up tall. Further to fall, but lovely posture.')]], none: [[D('No advice at all. How refreshing.')]] },
-    end: [[P('Level two is still being built. The builder says it is going very well, which worries me. You may keep practising here.')]],
+    opens: [[P('The next level is open. It is harder, naturally. I designed it on a Monday.'), D('I was hoping for a rest.')], [P('Another level is open. You may go there, or stay here where it is safe and boring.')]],
+    level: [
+      [P('Back to the flag. Nothing in the way, and still they manage to trip.')],
+      [P('Level two. I have put a box in the way. It is twelve centimetres tall and has done nothing wrong.'), D('It is looking at me.'), P('He still remembers how to walk. He has simply never met furniture. How many will get over it and reach the flag?')],
+      [P('Level three. Two boxes. The second is taller, because I had a spare.'), D('You could have kept it.'), P('How many will get past both?')],
+    ],
+    end: [[P('That is every level I have. You have finished my life\'s work in an afternoon. I am not upset.'), D('He is a bit upset.')]],
   };
 })(globalThis.CM);

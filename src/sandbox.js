@@ -7,7 +7,7 @@
   const SIZES = {
     box: [{ size: 0.33, kg: 12, colour: 'white' }, { size: 0.24, kg: 5, colour: 'orange' }], // turn and turn about, as in the picture
     ball: [{ r: 0.11, kg: 1, colour: 'white' }],
-    ramp: [{ length: 1.5, height: 0.35, colour: 'orange' }],
+    ramp: [{ length: 2, height: 0.15, colour: 'orange' }],
   };
   const corners = h => [[-h, -h], [h, -h], [h, h], [-h, h]];
   const wedge = p => [[-p.length / 2, 0], [p.length / 2, 0], [p.length / 2, p.height]];
