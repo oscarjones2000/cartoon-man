@@ -17,8 +17,9 @@
     beginnersLetOff: 0.8,     // on the full harness he is let off most of the marks off; standards rise as it loosens
   };
   /* COACH — the sliders on the page, each 0 (don't care) to 1 (care a lot). The basic goal, "move forward, don't fall",
-     always counts. These only shade it. Knees, arms and heels start at 0: nobody asks him to be neat unless you do. */
-  const COACH = { speed: 0.5, upright: 0.3, knees: 0, arms: 0, heels: 0, energy: 0.1 };
+     always counts. These only shade it. Up to the middle of the knees and arms sliders he is
+     paid for bending and swinging like a person walking; past the middle, for more and more of it. */
+  const COACH = { speed: 0.5, upright: 0.3, knees: 0.4, arms: 0.4, heels: 0, energy: 0.1 };
   const FEATURES = { bendsKnee: 'knees', armsOpposite: 'arms', heelFirst: 'heels' }; // which slider rewards which habit
   const EXTRA = 5; // a slider at full makes a step done that way worth up to this much more
   // Metres a second that still earn points: a stroll at 0, a brisk walk at the start setting, a flat-out run at full.
@@ -80,7 +81,9 @@
                 armsOpposite: share(swing, 0.03, 1.5) * (1 - share(middle, 0.2, 1.0)), // and arms swinging like a soldier's
               };
               // While training, "nearly heel first" earns part marks, so there is a slope to climb. The reported figure stays strict.
-              const marks = Object.assign({}, now, { heelFirst: Math.max(now.heelFirst, 0.5 * share(f.pitch, -0.25, 0.4)) });
+              const marks = Object.assign({}, now, { heelFirst: Math.max(now.heelFirst, 0.5 * share(f.pitch, -0.25, 0.4)),
+                bendsKnee: share(g.bend, 0.2, 1.1 + 1.8 * Math.max(0, this.coach.knees - 0.5)),
+                armsOpposite: share(swing, 0.03, 0.7 + 1.6 * Math.max(0, this.coach.arms - 0.5)) * (1 - share(middle, 0.2, 1.0)) });
               let worth = 1;
               for (const k in now) { // no limping: most of the credit goes to what BOTH legs do
                 this.style[k] += now[k]; this.bySide[k][i] += now[k];

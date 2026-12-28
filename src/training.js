@@ -140,6 +140,7 @@
     restore(d) {
       this.fixed = d.fixed !== false; this.items = (d.items || []).map(i => Object.assign({}, i, { level: 1 })); this.shove = d.shove ? Object.assign({}, d.shove) : null;
       if (d.world) this.world = Object.assign({}, d.world);
+      if (d.genes.length !== this.evo.size) this.evo = new CM.Evolution(d.genes.length, this.newSeed(), this.evo.cfg); // an older brain, wired one side at a time
       if (d.family) this.evo.resume(d.family, d.reached); else this.evo.startFrom(d.genes, d.reached);
       this.best = { genes: Float64Array.from(d.genes), score: d.score, distance: d.distance, generation: d.generation, ability: d.ability || CM.Story.abilityFrom(this.recheck(d.genes).map(j => run(j, this.challenge))) };
       this.story = d.story || []; this.finds = d.finds || []; for (const f of this.finds) if (f.key) this.seenFinds[f.key] = true;

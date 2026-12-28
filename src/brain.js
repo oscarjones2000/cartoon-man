@@ -9,12 +9,32 @@
     ...NAMES, ...NAMES.map(n => n + ' speed'), 'L heel down', 'L toes down', 'R heel down', 'R toes down', 'memory 1', 'memory 2', 'floor just ahead', 'floor further on'];
   const OUTPUTS = [...NAMES, 'memory 1', 'memory 2'];
   const SIZES = [INPUTS.length, 14, OUTPUTS.length];
-  // GENES = every connection in the brain. Left and right share nothing: he has to learn each side separately.
-  const GENES = (SIZES[0] + 1) * SIZES[1] + (SIZES[1] + 1) * SIZES[2];
+  // FULL = every connection in the brain, as older saved brains have it: each side learned separately, which let him limp.
+  const FULL = (SIZES[0] + 1) * SIZES[1] + (SIZES[1] + 1) * SIZES[2];
+  /* Now both sides are wired the same, like a real body: each connection has a twin on the other side, so whatever one
+     leg learns the other learns too. Only half the connections are genes. What they do is still entirely learned. */
+  const other = name => ({ L: 'R' + name.slice(1), R: 'L' + name.slice(1) }[/^[LR] /.test(name) ? name[0] : ''] || { 'memory 1': 'memory 2', 'memory 2': 'memory 1' }[name] || name);
+  const TWIN = [INPUTS.map(n => INPUTS.indexOf(other(n))), Array.from({ length: SIZES[1] }, (_, i) => i ^ 1), OUTPUTS.map(n => OUTPUTS.indexOf(other(n)))];
+  function mirrored(genes) { // half the connections -> all of them
+    let k = 0;
+    return [1, 2].map(l => {
+      const twin = TWIN[l], from = TWIN[l - 1], rows = [];
+      for (let j = 0; j < SIZES[l]; j++) if (twin[j] > j) {
+        const row = Float64Array.from(genes.slice(k, k += SIZES[l - 1] + 1)), pair = new Float64Array(row.length); pair[0] = row[0];
+        for (let i = 0; i < from.length; i++) pair[from[i] + 1] = row[i + 1];
+        rows[j] = row; rows[twin[j]] = pair;
+      } else if (twin[j] === j) { // the waist belongs to both sides
+        const row = rows[j] = new Float64Array(SIZES[l - 1] + 1); row[0] = genes[k++];
+        for (let i = 0; i < from.length; i++) if (from[i] >= i) row[i + 1] = row[from[i] + 1] = genes[k++];
+      }
+      return rows;
+    });
+  }
+  const GENES = SIZES[1] / 2 * (SIZES[0] + 1) + (OUTPUTS.length - 1) / 2 * (SIZES[1] + 1) + 1 + SIZES[1] / 2;
   const REST = CM.Physics.MOTORS.map(m => m.rest);
 
   /* Brains saved before he had eyes get two more connections per thinking cell, set to "ignore" (or to a given value). */
-  const BLIND = GENES - 2 * SIZES[1];
+  const BLIND = FULL - 2 * SIZES[1];
   function widen(genes, fill = 0) {
     if (genes.length !== BLIND) return genes;
     const out = [], row = SIZES[0] - 1;
@@ -23,6 +43,7 @@
   }
 
   function wire(genes) { // genes -> one weight table per layer: table[j][0] is bias, table[j][i + 1] is input i
+    if (genes.length === GENES) return mirrored(genes);
     genes = widen(genes); let k = 0;
     return [1, 2].map(l => Array.from({ length: SIZES[l] }, () => Float64Array.from(genes.slice(k, k += SIZES[l - 1] + 1))));
   }
@@ -40,6 +61,7 @@
       this.tables = wire(genes);
       this.layers = SIZES.map(n => new Float64Array(n));
       this.memory = new Float64Array(MEMORY);
+      if (genes.length === GENES) { this.memory[0] = 1; this.memory[1] = -1; } // the only difference between his sides: which one he thinks of first
     }
     think(sense) {
       this.layers[0].set(inputsFrom(sense, this.memory));
@@ -59,5 +81,5 @@
   }
 
   CM.Brain = Brain;
-  CM.BrainSpec = { widen, INPUTS, OUTPUTS, SIZES, GENES };
+  CM.BrainSpec = { widen, INPUTS, OUTPUTS, SIZES, GENES, FULL };
 })(globalThis.CM);

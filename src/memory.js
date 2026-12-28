@@ -4,9 +4,9 @@
   const KIND = 'crash-dummy-brain', VERSION = 1, SLOT = 'crash-test-dummy/autosave', EARLIER = 'crash-test-dummy/earlier';
 
   const num = v => typeof v === 'number' && isFinite(v), list = (v, n) => Array.isArray(v) && v.length === n && v.every(num);
-  const whole = v => Number.isInteger(v) && v >= 0, genes = v => list(v, CM.BrainSpec.GENES);
+  const whole = v => Number.isInteger(v) && v >= 0, genes = v => list(v, CM.BrainSpec.GENES) || list(v, CM.BrainSpec.FULL);
   const ability = a => !!a && whole(a.steps) && num(a.distance) && Object.keys(CM.Story.ENDINGS).includes(a.ending) && whole(a.times) && whole(a.runs);
-  const family = f => !!f && num(f.tweak) && f.tweak > 0 && ['recipe', 'spread', 'pathS', 'pathC'].every(k => genes(f[k])) && f.spread.every(v => v > 0);
+  const family = f => !!f && num(f.tweak) && f.tweak > 0 && ['recipe', 'spread', 'pathS', 'pathC'].every(k => genes(f[k]) && f[k].length === f.recipe.length) && f.spread.every(v => v > 0);
   const chapter = c => !!c && whole(c.generation) && whole(c.from) && genes(c.genes) && ability(c.ability);
 
   const coach = c => !!c && Object.keys(CM.Scoring.COACH).every(k => num(c[k]) && c[k] >= 0 && c[k] <= 1);
@@ -27,7 +27,7 @@
   function check(d) {
     const ok = d && d.kind === KIND && d.version === VERSION && genes(d.genes) && [d.generation, d.reached].every(whole) && [d.score, d.distance, d.record, d.help].every(num)
       && Array.isArray(d.history) && d.history.every(p => p && whole(p.generation) && [p.best, p.average, p.score].every(num))
-      && (d.ability == null || ability(d.ability)) && (d.family == null || family(d.family)) && (d.coach == null || coach(d.coach)) && (d.world == null || world(d.world)) && (d.items == null || (Array.isArray(d.items) && d.items.length <= 6 && d.items.every(item))) && (d.shove == null || shove(d.shove)) && (d.finds == null || (Array.isArray(d.finds) && d.finds.every(find))) && (d.story == null || (Array.isArray(d.story) && d.story.every(chapter)));
+      && (d.ability == null || ability(d.ability)) && (d.family == null || (family(d.family) && d.family.recipe.length === d.genes.length)) && (d.coach == null || coach(d.coach)) && (d.world == null || world(d.world)) && (d.items == null || (Array.isArray(d.items) && d.items.length <= 6 && d.items.every(item))) && (d.shove == null || shove(d.shove)) && (d.finds == null || (Array.isArray(d.finds) && d.finds.every(find))) && (d.story == null || (Array.isArray(d.story) && d.story.every(chapter)));
     return ok ? d : null;
   }
   const pack = training => JSON.stringify(Object.assign({ kind: KIND, version: VERSION }, training.save()));
