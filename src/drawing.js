@@ -126,6 +126,16 @@
         g.restore();
       });
     }
+    /* Pens: everyone in a lane of his own, with a camera that never moves. */
+    drawPens({ trials, cols, dt, level, track, finish }) {
+      const { g, w, h } = fit(this.canvas), rows = Math.ceil(trials.length / cols), lw = w / cols, lh = h / rows, floorPx = Math.min(30, lh * 0.2);
+      trials.forEach((t, i) => {
+        const cam = { camX: (track[0] + track[1]) / 2 }, base = Math.min((lh - floorPx) / 2.32, lw / 2.2);
+        g.save(); g.translate((i % cols) * lw, Math.floor(i / cols) * lh); g.beginPath(); g.rect(0, 0, lw, lh); g.clip();
+        this._scene(g, lw, lh, cam, { trials: [], star: t, ghosts: false, dt, level, floorPx, track, line: { x: finish }, zoom: Math.min(1, lw / (track[1] - track[0]) / base) });
+        g.restore();
+      });
+    }
     static grid(n, w) {
       const most = Math.max(2, Math.floor(w / 230)), rows = Math.ceil(n / Math.min(most, 5));
       return { rows, cols: Math.ceil(n / rows) };

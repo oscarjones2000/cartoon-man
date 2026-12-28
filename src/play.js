@@ -8,6 +8,7 @@
   /* THE LEVELS. boxes: [metres from the start, height and length in metres]. The same dummy goes through them all and keeps what he has learned.
      Try a new one out before adding it: he could not learn the ramp at all. */
   const LEVELS = [
+    { name: 'Pick the winners', pick: true },
     { name: 'The flag', flag: 4, boxes: [] },
     { name: 'The box', flag: 4.5, boxes: [[2.5, 0.2]] },
     { name: 'Two boxes', flag: 6, boxes: [[2.3, 0.2], [4.2, 0.25]] },
@@ -49,31 +50,35 @@
   /* ---------- The game ---------- */
   function start(saved) {
     training = new CM.Training(Math.floor(Math.random() * 1e9), challenge); game = { level: 0, round: 1, stars: LEVELS.map(() => 0), guesses: 0, good: 0, last: null };
-    if (saved) { training.restore(saved.brain); Object.assign(game, saved.game); }
+    if (saved) { if (saved.brain) training.restore(saved.brain); Object.assign(game, saved.game); }
     build();
   }
   function build() { // lay out this level's track
-    const v = LEVELS[game.level]; training.items = []; for (const [x, size] of v.boxes) training.addItem('box', x, size, size); training.setFinish(v.flag);
+    const v = LEVELS[game.level]; if (v.pick) return; training.items = []; for (const [x, size] of v.boxes) training.addItem('box', x, size, size); training.setFinish(v.flag);
   }
-  const isOpen = i => i === 0 || game.stars[i - 1] >= ENOUGH || game.stars[i] > 0;
-  function goTo(i) { visit++; game.level = i; game.last = null; game.asked = null; build(); training.stirNext = 0.05; $('g-bar').style.width = 0; $('g-done').textContent = ''; save(); asking(L.level[i]); }
-  function save() { if (training.best) store(SLOT, JSON.stringify({ game, brain: CM.Memory.pack(training) })); }
+  const isOpen = i => i === 0 || game.stars[i - 1] >= (LEVELS[i - 1].pick ? 1 : ENOUGH) || game.stars[i] > 0;
+  function goTo(i) { visit++; game.level = i; game.last = null; game.asked = null; marking = false; build(); if (LEVELS[i].pick) { save(); return penReady(L.level[i]); } training.stirNext = 0.05; $('g-bar').style.width = 0; $('g-done').textContent = ''; save(); asking(L.level[i]); }
+  function save() { store(SLOT, JSON.stringify({ v: 2, game, brain: training.best ? CM.Memory.pack(training) : null, pen: pen && { round: pen.round, best: pen.best, lanes: pen.lanes.map(q => ({ from: q.from, genes: Array.from(q.genes, g => +g.toFixed(4)) })) } })); }
   function load() {
     try {
-      const d = JSON.parse(store(SLOT) || 'null'), brain = d && CM.Memory.unpack(d.brain), g = d && d.game, n = v => Number.isInteger(v) && v >= 0;
-      return brain && g && [g.round, g.guesses, g.good].every(n) ? { brain, game: { level: n(g.level) && g.level < LEVELS.length ? g.level : 0, round: g.round, stars: LEVELS.map((_, i) => { const s = Array.isArray(g.stars) ? g.stars[i] : i ? 0 : g.stars; return n(s) ? Math.min(3, s) : 0; }), guesses: g.guesses, good: g.good, last: n(g.last) ? g.last : null } } : null;
+      const d = JSON.parse(store(SLOT) || 'null'), brain = d && d.brain ? CM.Memory.unpack(d.brain) : null, g = d && d.game, old = d && d.v !== 2, n = v => Number.isInteger(v) && v >= 0;
+      if (old && g) { g.stars = Array.isArray(g.stars) ? [0, ...g.stars] : [0, g.stars]; g.level = (g.level || 0) + 1; } // saved before "Pick the winners" became level 1
+      const q = d && d.pen, fine = q && n(q.round) && Number.isFinite(q.best) && Array.isArray(q.lanes) && q.lanes.length === CM.Pick.LANES && q.lanes.every(l => l && typeof l.from === 'string' && Array.isArray(l.genes) && l.genes.length === CM.BrainSpec.GENES && l.genes.every(Number.isFinite));
+      pen = fine ? { round: q.round, best: q.best, lanes: q.lanes.map(l => ({ from: l.from, genes: Float64Array.from(l.genes) })) } : null;
+      return (brain || pen) && g && [g.round, g.guesses, g.good].every(n) ? { brain, game: { level: n(g.level) && g.level < LEVELS.length ? g.level : 0, round: g.round, stars: LEVELS.map((_, i) => { const s = Array.isArray(g.stars) ? g.stars[i] : i ? 0 : g.stars; return n(s) ? Math.min(3, s) : 0; }), guesses: g.guesses, good: g.good, last: n(g.last) ? g.last : null } } : null;
     } catch (e) { return null; }
   }
   function lineUp() { trials = training.jobs().map(j => new CM.Trial(j.genes, j.seed, challenge, j.help, false, j.coach, j.world, j.lesson, j.keep)); lead = trials[0]; }
-  function show(next) { step = next; for (const s of ['guess', 'watch', 'result', 'practise']) $('g-' + s).hidden = s !== next; board(); }
+  function show(next) { step = next; const p = next.startsWith('pen'); $('g-pen').hidden = !p; $('g-lanes').hidden = !p; for (const s of ['guess', 'watch', 'result', 'practise']) $('g-' + s).hidden = s !== next; board(); }
   function board() {
     $('g-round').textContent = `Round ${game.round}`; $('g-gen').textContent = `Generation ${training.generation}`;
     $('g-cable').textContent = training.help > 0 ? `Harness ${Math.max(1, Math.round(training.help * 100))}%` : 'No harness';
     const got = game.stars[game.level]; $('g-name').textContent = `Level ${game.level + 1}: ${LEVELS[game.level].name}`;
     $('g-stars').textContent = '★'.repeat(got) + '☆'.repeat(3 - got); $('g-stars').setAttribute('aria-label', `${got} of 3 stars`);
-    [...$('g-levels').children].forEach((b, i) => { b.disabled = !isOpen(i) || step === 'watch' || step === 'practise' || marking; b.setAttribute('aria-pressed', String(i === game.level)); b.title = isOpen(i) ? LEVELS[i].name : `Get ${ENOUGH} stars on level ${i} first`; });
+    [...$('g-levels').children].forEach((b, i) => { b.disabled = !isOpen(i) || ['watch', 'practise', 'pen-run', 'pen-auto'].includes(step) || marking; b.setAttribute('aria-pressed', String(i === game.level)); b.title = isOpen(i) ? LEVELS[i].name : `Get ${ENOUGH} stars on level ${i} first`; });
     const next = game.level + 1; $('g-up').hidden = !(next < LEVELS.length && isOpen(next)); $('g-up').disabled = marking; $('g-up').textContent = `Go to level ${next + 1}`;
     $('g-score').textContent = game.guesses ? `Good guesses: ${game.good} of ${game.guesses}` : 'Good guesses: none yet';
+    if (LEVELS[game.level].pick) { $('g-round').textContent = `Round ${pen ? pen.round : 1}`; $('g-gen').textContent = pen && pen.best ? `Best so far ${pen.best.toFixed(1)} m` : ''; $('g-cable').textContent = $('g-score').textContent = ''; }
     $('g-count').textContent = guess; $('g-hint').textContent = game.last === null ? 'Nobody has tried yet, so this is a wild guess.' : `Last round, ${game.last} made it.`;
   }
   function asking(lines) { lineUp(); show('guess'); talk(lines); }
@@ -132,21 +137,74 @@
   }
   for (const b of document.querySelectorAll('#g-advice button')) b.onclick = () => practise(b.dataset.advice);
 
+  /* ---------- Level 1: you are the one who picks ---------- */
+  let pen = null; const picks = new Set(), before8 = JSON.parse($('knock-data').textContent), PEN_STARS = [1, 3, 5], AUTO = 25;
+  const ENDS = { backwards: 'fell backwards', forwards: 'fell forwards', buckled: 'knees gave way', stuck: 'got stuck', finished: 'ran out of time' };
+  function penReady(lines) {
+    if (!pen) pen = { round: 1, best: 0, lanes: CM.Pick.opening(before8) };
+    picks.clear(); trials = pen.lanes.map(q => CM.Pick.trial(q.genes)); lead = trials[0]; show('pen-ready'); penText(); if (lines) talk(lines); save();
+  }
+  function penText() {
+    const n = picks.size, pick = step === 'pen-pick', names = [...picks].sort((a, b) => a - b).map(i => i + 1);
+    [...$('g-lanes').children].forEach((b, i) => {
+      const t = trials[i], s = t.scorer; b.disabled = !pick; b.setAttribute('aria-pressed', String(picks.has(i)));
+      b.children[0].textContent = i + 1; b.children[1].textContent = pen.lanes[i].from;
+      b.children[2].textContent = s.crossed ? 'Reached the flag' : t.done ? `${s.distance.toFixed(1)} m, ${ENDS[s.ending]}` : '';
+    });
+    $('p-head').textContent = { 'pen-ready': pen.round === 1 ? 'Eight dummies. You decide who carries on.' : 'The new eight are ready.', 'pen-run': 'Watch closely. You are the judge.', 'pen-pick': n ? `Keeping ${names.join(' and ').replace(' and ', names.length > 2 ? ', ' : ' and ')}` : 'Tap the ones worth keeping', 'pen-auto': 'The Professor is picking' }[step];
+    if (step !== 'pen-auto') $('p-text').textContent = { 'pen-ready': 'The label shows who each one was made from.', 'pen-run': 'Who gets furthest? Who looks steadiest?', 'pen-pick': 'Choose 1, 2 or 3. The next eight are copies of them, with small mistakes added at random.' }[step];
+    $('p-go').hidden = step === 'pen-run' || step === 'pen-auto'; $('p-go').disabled = pick && !n; $('p-go').textContent = pick ? 'Make the next eight' : 'Send them off';
+    $('p-new').hidden = !(pick && pen.round >= 10 && pen.best < CM.Pick.FLAG - 0.05);
+    $('p-auto').hidden = !(pick && pen.round >= 3); $('p-up').hidden = !(pick && isOpen(1)); $('p-up').textContent = `Go to level 2`;
+  }
+  for (let i = 0; i < CM.Pick.LANES; i++) {
+    const b = document.createElement('button'); b.append(document.createElement('b'), document.createElement('span'), document.createElement('i')); $('g-lanes').append(b);
+    b.onclick = () => { if (picks.has(i)) picks.delete(i); else if (picks.size < 3) picks.add(i); penText(); };
+  }
+  function penDone() {
+    const far = trials.map(t => t.scorer.distance), top = Math.max(...far), there = trials.filter(t => t.scorer.crossed).length, was = pen.best;
+    const stars = PEN_STARS.filter(s => there >= s).length, won = stars > game.stars[0]; if (won) game.stars[0] = stars;
+    pen.best = Math.max(pen.best, top); show('pen-pick'); penText();
+    talk([...(there ? pick(L.pen.flag, 'pflag') : pen.round === 1 ? pick(L.pen.first, 'pfirst') : top > was + 0.15 ? pick(L.pen.better, 'pbetter') : top < was - 0.15 ? pick(L.pen.worse, 'pworse') : pick(L.pen.same, 'psame')), ...(won ? L.pen.star[stars] : [])]); save();
+  }
+  $('p-go').onclick = () => {
+    if (step === 'pen-ready') { show('pen-run'); penText(); owed = 0; return talk(pick(L.go, 'go')); }
+    const kept = [...picks], order = trials.map((_, i) => i).sort((a, b) => trials[b].scorer.distance - trials[a].scorer.distance), good = kept.some(i => order.indexOf(i) < 2), bad = kept.every(i => order.indexOf(i) >= 5);
+    pen.lanes = CM.Pick.breed(kept.map(i => ({ genes: pen.lanes[i].genes, no: i + 1 }))); pen.round++;
+    penReady([...(pen.round === 2 ? L.pen.how : pick(L.pen[good ? 'good' : bad ? 'bad' : 'odd'], 'k' + good + bad))]);
+  };
+  $('p-up').onclick = () => goTo(1);
+  $('p-new').onclick = () => { pen = null; penReady(L.pen.fresh); };
+  /* The same job, done by the computer: it always keeps the two who went furthest. */
+  $('p-auto').onclick = async () => {
+    const mine = visit, from = pen; show('pen-auto'); penText(); talk(pick(L.pen.auto, 'pauto')); let score = trials.map(t => t.scorer.distance);
+    for (let k = 1; k <= AUTO; k++) {
+      const best = score.map((d, i) => [d, i]).sort((a, b) => b[0] - a[0]).slice(0, 2).map(q => q[1]), lanes = CM.Pick.breed(best.map(i => ({ genes: pen.lanes[i].genes, no: i + 1 })));
+      const res = k < AUTO ? await work(lanes.map(l => CM.Pick.job(l.genes))) : null; if (mine !== visit || pen !== from) return;
+      pen.lanes = lanes; pen.round++; if (res) { score = res.map(q => q.distance); pen.best = Math.max(pen.best, ...score); $('p-text').textContent = `Round ${k} of ${AUTO}. Best this time: ${Math.max(...score).toFixed(1)} m.`; board(); await new Promise(ok => setTimeout(ok, 120)); if (mine !== visit || pen !== from) return; }
+    }
+    penReady(pick(L.pen.autoDone, 'pautod'));
+  };
+  const penCols = () => ($('play').clientWidth < 760 ? 2 : 4);
+
   function tick() {
     let running = 0;
-    for (const t of trials) if (!t.done) { running++; t.step(); } else if ((t.flop = (t.flop || 0) + 1) < 150) t.step();
-    if (!running && (trials.rest = (trials.rest || 0) + 1) > 60) finished();
+    for (const t of trials) if (!t.done) { running++; t.step(); } else if ((t.flop = (t.flop || 0) + 1) < (step === 'pen-run' && t.scorer.crossed ? 30 : 150)) t.step(); // in the lanes, winners stop by the flag so you can see them
+    if (!running && (trials.rest = (trials.rest || 0) + 1) > 60) { if (step === 'pen-run') penDone(); else finished(); }
   }
   function frame(now) {
     if (!open) return;
     const dt = Math.min(0.05, (now - before) / 1000 || 0); before = now;
-    if (step === 'watch') {
+    const penned = step.startsWith('pen');
+    if (step === 'watch' || step === 'pen-run') {
       const until = performance.now() + 14;
-      for (owed += dt; owed >= STEP && step === 'watch'; owed -= STEP) { tick(); if (performance.now() > until) { owed = 0; break; } }
+      for (owed += dt; owed >= STEP && (step === 'watch' || step === 'pen-run'); owed -= STEP) { tick(); if (performance.now() > until) { owed = 0; break; } }
+      if (step === 'pen-run') penText();
       let far = null; for (const t of trials) if (!t.done && (!far || t.scorer.distance > far.scorer.distance)) far = t;
       if (far && (lead.done ? lead.flop > 90 : far.scorer.distance > lead.scorer.distance + 0.6)) lead = far;
       const n = across(), text = `${n} there, ${trials.filter(t => t.done && !t.scorer.crossed).length} down, ${trials.filter(t => !t.done).length} still going`; if ($('g-live').textContent !== text) $('g-live').textContent = text;
     }
+    if (penned) { stage.drawPens({ trials, cols: penCols(), dt, level: challenge.level, track: [-0.7, CM.Pick.FLAG + 0.7], finish: CM.Pick.FLAG }); return requestAnimationFrame(frame); }
     const flag = LEVELS[game.level].flag, track = [-0.9, flag + 1.1], v = stage.view; // the whole track fits, so the picture never slides
     stage.draw({ trials, star: lead, ghosts: true, dt, level: challenge.level, floorPx: 46, line: { x: flag }, track, zoom: v ? Math.min(1, v.w / (track[1] - track[0]) / v.base) : 1 });
     requestAnimationFrame(frame);
@@ -157,9 +215,9 @@
     marking = false;
     $('door').hidden = true; $('play').hidden = false; open = true; visit++; CM.Lab.sleep(true); before = performance.now();
     const saved = training ? null : load(), again = !!(training || saved); if (!training) start(saved);
-    asking(pick(again ? L.back : L.welcome, again ? 'back' : 'welcome')); requestAnimationFrame(frame);
+    if (LEVELS[game.level].pick) penReady(again ? L.pen.back : L.welcome[0]); else asking(pick(L.back, 'back')); requestAnimationFrame(frame);
   }
-  function door() { if (open) visit++; open = false; hush(); if (training) save(); CM.Lab.sleep(true); $('play').hidden = true; $('door').hidden = false; }
+  function door() { if (open) visit++; open = false; hush(); if (training) save(); if (step === 'pen-auto') step = 'pen-ready'; CM.Lab.sleep(true); $('play').hidden = true; $('door').hidden = false; }
   function sandbox() { $('door').hidden = true; CM.Lab.sleep(false); }
   $('d-play').onclick = enter; $('d-lab').onclick = sandbox; $('g-exit').onclick = door; $('home').onclick = door;
   $('g-next').onclick = () => talk.next && talk.next();
@@ -168,10 +226,10 @@
   let sure = 0;
   $('g-again').onclick = () => {
     if (performance.now() > sure) { sure = performance.now() + 4000; $('g-again').textContent = 'Sure? He forgets it all'; setTimeout(() => { $('g-again').textContent = 'Start again'; }, 4000); return; }
-    sure = 0; $('g-again').textContent = 'Start again'; visit++; try { localStorage.removeItem(SLOT); } catch (e) { /* nothing saved */ } start(null); $('g-bar').style.width = 0; asking(pick(L.welcome, 'welcome'));
+    sure = 0; $('g-again').textContent = 'Start again'; visit++; try { localStorage.removeItem(SLOT); } catch (e) { /* nothing saved */ } start(null); pen = null; $('g-bar').style.width = 0; penReady(L.welcome[0]);
   };
   window.addEventListener('pagehide', () => { if (synth) synth.cancel(); });
   if (synth) synth.getVoices(); // some browsers only fetch the list once asked
   if (location.hash === '#sandbox') sandbox(); else door();
-  CM.playDebug = () => ({ step, training, trials, game, guess, crew, open, voices: voices() });
+  CM.playDebug = () => ({ step, training, trials, game, pen, picks: [...picks], guess, crew, open, voices: voices() });
 })(globalThis.CM);

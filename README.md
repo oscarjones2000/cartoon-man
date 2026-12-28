@@ -2,7 +2,7 @@
 
 **To open:** download `index.html` and double-click it. Nothing to install, and no internet needed.
 
-The front door offers **Play** (three levels with the Professor) and **Sandbox** (the full lab). They keep separate dummies.
+The front door offers **Play** (four levels with the Professor; in the first you pick which dummies carry on) and **Sandbox** (the full lab). They keep separate dummies.
 
 He starts from nothing every time you open it, and you watch fifty beginners at once try, fall and improve.
 The sliders under **Coach** change what earns points, and he adapts while you watch.
@@ -43,6 +43,8 @@ Edit the files in `src`, not `index.html`, then run `node tools/build.js`.
 | `src/crew.js` | Background helpers for "Learn faster" |
 | `src/story.js`, `src/memory.js` | Plain-English descriptions, and saving |
 | `src/play.js` | The game: guess, watch, coach, practise |
+| `src/pick.js` | The breeding rules for level 1, Pick the winners |
+| `brains/before-the-knock.json` | The walker level 1 starts from, before random damage |
 | `src/lines.js` | Everything the Professor and Dummy say. Change the jokes here |
 | `src/sandbox.js` | The dummy you can poke, and the boxes, balls and ramps |
 | `src/drawing.js`, `src/game.js`, `src/page.html` | Pictures, buttons and page |
