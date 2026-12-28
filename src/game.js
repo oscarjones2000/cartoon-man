@@ -132,7 +132,7 @@
     if (view === 'best') return `Your best walker so far, from generation ${solo.of.generation}, with no harness.`;
     if (view === 'story') return '';
     const h = lead.body.help;
-    return `Following No. ${crowd.trials.indexOf(lead) + 1}. ` + (h > 0 ? `The orange cable is the harness, holding him ${percent(h)}.` : 'No harness, all his own work.') + (crowd.skipped ? ` Since the 50 before, he has practised ${crowd.skipped} more generation${crowd.skipped > 1 ? 's' : ''} in the background.` : '');
+    return `Following No. ${crowd.trials.indexOf(lead) + 1}. ` + (h > 0 ? `The orange cable is the harness, holding him ${percent(h)}.` : 'No harness, all his own work.') + (training.before ? ' He is having a shake-up, so expect more falls for a while.' : '') + (crowd.skipped ? ` Since the 50 before, he has practised ${crowd.skipped} more generation${crowd.skipped > 1 ? 's' : ''} in the background.` : '');
   }
   function draw(dt) {
     const star = view === 'crowd' ? lead : view === 'story' ? race[race.length - 1].trial : solo;

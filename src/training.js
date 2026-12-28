@@ -5,6 +5,7 @@
   'use strict';
   const RECHECKS = 5; // fresh, unaided runs a would-be champion is judged on, so one lucky run cannot make him "the best"
   const MOST_ITEMS = 6, GOES = 4;
+  const RUT = 120, SHAKEN = 100, DUEL = 40; // generations without improving before a shake-up, how long he then gets, and test runs each for his old and new self
   const PATIENCE = 100; // a family still taking no more than a step or two on the full harness after this many generations gives way to a new one
   const run = (job, challenge) => new CM.Trial(job.genes, job.seed, challenge, job.help, !job.lesson || !job.lesson.items.length, job.coach, job.world, job.lesson, job.keep).run();
 
@@ -22,7 +23,7 @@
       this.peak = {}; this.keep = {}; this.habits = {}; this.was = {}; // how much he does each thing on the sliders
       // THE COURSE: everything you have put in the lab, plus your shoves. All fifty face all of it, together, every time.
       this.items = []; this.finish = null; this.shove = null; this.fixed = true; this.coped = undefined; this.hopeless = 0; this.rev = 0; // rev counts changes to the course
-      this.familyBegan = 1;
+      this.familyBegan = 1; this.calm();
       this.seed = this.newSeed();
     }
     get generation() { return this.evo.generation; }
@@ -46,14 +47,42 @@
       return goes === 1 ? first : first.map((r, i) => { let sum = r.score; for (let k = i; k < extra.length; k += n) sum += extra[k].score; return Object.assign({}, r, { score: sum / goes }); });
     }
 
+    /* SHAKE-UPS. A family that has stopped improving only tries tiny variations of the same walk. So keep a copy of it, make the
+       changes big again for a while, then test old and new on the same starts and carry on with the better one. */
+    calm() { this.form = []; this.before = null; this.rut = RUT; this.dueling = 0; } // you changed something, so begin watching afresh
+    duel() {
+      this.dueling = 0; if (!this.before || this.generation - this.before.since < SHAKEN) return [];
+      const base = this.jobs(true)[0], seeds = Array.from({ length: DUEL }, () => this.newSeed()); this.dueling = 2 * DUEL;
+      return [this.before.family.recipe, this.evo.recipe].flatMap(g => seeds.map(seed => Object.assign({}, base, { genes: Float64Array.from(g), seed })));
+    }
+    /* Called once the next lot has been bred. tests: the results of duel(), his old self first. */
+    shakeUp(results, tests) {
+      const n = this.generation, tell = text => this.finds.push({ generation: n, text });
+      if (this.help > 0) return this.calm();
+      const made = rs => rs.filter(r => (this.finish ? r.crossed : r.ending === 'finished')).length, mean = (a, k) => a.reduce((s, q) => s + q[k], 0) / a.length;
+      if (this.before) {
+        if (!tests.length) return;
+        const was = tests.slice(0, DUEL), is = tests.slice(DUEL), a = made(was), b = made(is), better = b > a || (b === a && mean(is, 'score') > mean(was, 'score'));
+        if (!better) this.evo.resume(this.before.family, n);
+        tell(better ? `The shake-up helped: ${b} of ${DUEL} test runs, was ${a}. Keeping it` : `The shake-up did not help: ${b} of ${DUEL} test runs, was ${a}. Back to his old self`);
+        this.before = null; this.form = []; this.rut = better ? RUT : Math.min(this.rut * 2, RUT * 8); // no luck? wait longer before the next one
+        return;
+      }
+      this.form.push({ made: made(results), score: mean(results, 'score') }); if (this.form.length < this.rut) return;
+      const half = this.rut / 2, a = this.form.slice(0, half), b = this.form.slice(half);
+      if (mean(b, 'made') >= results.length * 0.92 || mean(b, 'made') > mean(a, 'made') + 1 || mean(b, 'score') > mean(a, 'score') * 1.03) { this.form = b; return; }
+      this.before = { family: this.evo.save(), since: n }; this.form = []; this.evo.stir(0.08);
+      tell('He had stopped improving, so he is being shaken up');
+    }
+
     /* The generation's top man has to repeat it, always WITHOUT the harness, before he can be called the best. */
     checks(results) {
       let top = 0; results.forEach((r, i) => { if (r.score > results[top].score) top = i; });
       this.top = top;
       this.judging = this.rejudge && !!this.best; this.rejudge = false; // new rewards: mark the old champion again, by the new rules
-      const old = this.judging ? this.recheck(this.best.genes) : [];
-      if (this.best && !this.help && !this.judging && results[top].score <= this.best.score) return [];
-      return [...this.recheck(this.evo.population[top]), ...old];
+      const old = this.judging ? this.recheck(this.best.genes) : [], duel = this.duel();
+      if (this.best && !this.help && !this.judging && results[top].score <= this.best.score) return duel;
+      return [...this.recheck(this.evo.population[top]), ...old, ...duel];
     }
     /* Remembering: for every slider turned up past its start setting, his best so far is kept as a mark to hold. */
     remember() {
@@ -67,15 +96,15 @@
 
     /* Change what gets rewarded. The family is kept, but shaken up a little so that it can move. */
     setCoach(coach) {
-      this.coach = Object.assign({}, this.coach, coach); this.rejudge = true; this.stirNext = 0.08;
+      this.coach = Object.assign({}, this.coach, coach); this.rejudge = true; this.stirNext = 0.08; this.calm();
       for (const k in coach) { this.was[k] = this.habits[k]; delete this.peak[k]; } // for the meters: where he was when you moved it
     }
 
-    setWorld(world) { this.world = Object.assign({}, this.world, world); this.rejudge = true; this.stirNext = 0.05; }
+    setWorld(world) { this.world = Object.assign({}, this.world, world); this.rejudge = true; this.stirNext = 0.05; this.calm(); }
 
     /* Objects are solid and full size from the moment they are placed. Your shoves wait until he can walk without the harness, then build up. */
     course() { const shove = this.help > 0 ? null : this.shove; return !this.items.length && !shove && !this.finish ? null : { finish: this.finish, items: this.items.map(i => Object.assign({}, i)), shove: shove && Object.assign({}, shove) }; }
-    _changed() { this.rev++; this.rejudge = true; this.hopeless = 0; this.coped = undefined; }
+    _changed() { this.calm(); this.rev++; this.rejudge = true; this.hopeless = 0; this.coped = undefined; }
     room(kind, x, but, size) { // is there space for this kind of object here?
       const half = (k, s) => (k === 'ramp' ? 0.75 : k === 'box' ? (s || 0.33) / 2 : 0.11), mine = half(kind, size);
       return x - mine > 0.7 && x < 15 && !this.items.some(i => i.id !== but && Math.abs(i.x - x) < half(i.kind, i.wide || i.size) + mine);
@@ -108,9 +137,9 @@
       if (!s) return;
       if (this.coped >= results.length * 0.2) {
         this.hopeless = 0;
-        if (s.level < 1) { s.held = s.level; s.level = Math.min(1, s.level + 0.1); this.rejudge = true; if (s.level === 1) this.finds.push({ generation: this.generation, text: 'Your shoves are now full strength' }); }
+        if (s.level < 1) { s.held = s.level; s.level = Math.min(1, s.level + 0.1); this.rejudge = true; this.calm(); if (s.level === 1) this.finds.push({ generation: this.generation, text: 'Your shoves are now full strength' }); }
       } else if (this.coped) this.hopeless = 0;
-      else if (++this.hopeless >= 12) { this.hopeless = 0; s.level = Math.max(0.1, s.held || 0, s.level - 0.1); this.rejudge = true; } // ease off, but never below what he has managed
+      else if (++this.hopeless >= 12) { this.hopeless = 0; s.level = Math.max(0.1, s.held || 0, s.level - 0.1); this.rejudge = true; this.calm(); } // ease off, but never below what he has managed
     }
 
     /* The meters: what the ten best of this generation typically did, smoothed so that the needle does not twitch. */
@@ -120,6 +149,7 @@
     }
     /* Everyone has had a turn: write it down, pick the champion, breed the next lot. */
     absorb(results, runs) {
+      const tests = this.dueling ? runs.slice(-this.dueling) : []; if (tests.length) runs = runs.slice(0, -tests.length);
       const n = this.generation, far = Math.max(...results.map(r => r.distance));
       const who = results.findIndex(r => r.distance === far), helped = this.help;
       this.history.push({ generation: n, who: who + 1, stayed: results.filter(r => r.ending === 'finished').length, steps: results[who].steps, ending: results[who].ending, best: far, average: results.reduce((a, r) => a + r.distance, 0) / results.length, score: results[this.top].score, help: this.help });
@@ -140,7 +170,7 @@
       if (helped !== this.help) this.finds.push(...CM.Story.loosened(this.seenFinds, n, this.help));
       if (this.help === this.evo.cfg.help && this.help > 0 && n - this.familyBegan >= PATIENCE && !this.coped && this.history.slice(-10).every(p => p.best < 2.5)) { this.familyBegan = n + 1; this.evo.startOver(); this.finds.push({ generation: n, text: 'Got nowhere, so 50 new random brains take over' }); }
       else this.evo.next(results.map(r => r.score), !this.help);
-      if (this.stirNext) { this.evo.stir(this.stirNext); this.stirNext = 0; }
+      if (this.stirNext) { this.evo.stir(this.stirNext); this.stirNext = 0; } else if (!this.lesson || this.jobRev === this.rev) this.shakeUp(results, tests);
       this.seed = this.newSeed();
     }
     runGeneration() {
@@ -152,7 +182,7 @@
       const b = this.best;
       return {
         generation: b.generation, score: b.score, distance: b.distance, reached: this.generation, record: this.record, help: this.help, familyBegan: this.familyBegan, history: this.history, coach: this.coach, world: this.world, items: this.items, finish: this.finish, shove: this.shove, fixed: this.fixed, finds: this.finds, genes: Array.from(b.genes),
-        ability: b.ability, family: this.evo.save(), story: this.story.map(c => Object.assign({}, c, { genes: Array.from(c.genes) })),
+        ability: b.ability, family: this.evo.save(), before: this.before, story: this.story.map(c => Object.assign({}, c, { genes: Array.from(c.genes) })),
       };
     }
     restore(d) {
@@ -164,6 +194,7 @@
       this.story = d.story || []; this.finds = d.finds || []; for (const f of this.finds) if (f.key) this.seenFinds[f.key] = true;
       if (d.coach) this.coach = Object.assign({}, d.coach); else this.rejudge = true;
       this.help = d.help || 0; this.familyBegan = d.familyBegan || d.reached; this.history = d.history; this.record = d.record;
+      this.calm(); if (d.before && d.family) this.before = d.before;
       this.seed = this.newSeed();
     }
   }
