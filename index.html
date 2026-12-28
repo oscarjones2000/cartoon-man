@@ -61,7 +61,7 @@
     <p id="message" role="status" hidden></p>
     <div class="panels">
     <section class="panel" id="progress" aria-label="Progress" hidden>
-      <h2 id="gen"></h2><p id="latest"></p><p id="caption"></p>
+      <h2 id="gen"></h2><p id="latest" class="strong"></p><p id="before"></p><p id="caption"></p>
       <div class="track"><div id="gauge"></div></div><p id="held" class="strong"></p>
       <div id="lessons" hidden><h2>Learning to handle</h2></div>
       <h2>Discoveries</h2><ul id="finds"></ul>
@@ -1558,13 +1558,22 @@ globalThis.CM = { planck: globalThis.planck };
   function begin(saved) {
     const old = training, coach = old && old.coach, world = old && old.world; training = new CM.Training(newSeed(), challenge);
     if (saved) training.restore(saved); else if (coach) { training.coach = Object.assign({}, coach); training.world = Object.assign({}, world); training.fixed = old.fixed; training.items = old.items; training.finish = old.finish; } // the lab stays as you set it up
-    race = null; setView('crowd'); gather(); if (saved && training.finish && stage.view) { zooms[0] = Math.max(LEAST, Math.min(zooms[0], fitZoom())); showZoom(); } showCoach(); showLab(); shownFinds = -1;
+    race = null; watched = null; setView('crowd'); gather(); if (saved && training.finish && stage.view) { zooms[0] = Math.max(LEAST, Math.min(zooms[0], fitZoom())); showZoom(); } showCoach(); showLab(); shownFinds = -1;
     if (fast && !paused) practise();
   }
   function gather() { // put the current generation on screen
     const jobs = training.jobs(busy);
     crowd = { generation: training.generation, training, course: jobs[0].lesson, shoves: [], trials: jobs.map(j => new CM.Trial(j.genes, j.seed, challenge, j.help, false, j.coach, j.world, j.lesson, j.keep)) };
     lead = crowd.trials[0];
+    crowd.skipped = watched ? Math.max(0, crowd.generation - watched.generation - 1) : 0;
+  }
+  /* The panel on the left describes the fifty ON SCREEN and nothing else, however far ahead the background practice is. */
+  let watched = null; // how the previous fifty on screen got on
+  function tally() {
+    const s = crowd.trials.map(t => t.scorer), n = f => s.filter(f).length, line = !!(crowd.course && crowd.course.finish), far = Math.max(...s.map(q => q.distance)), across = s.filter(q => q.crossed);
+    return { generation: crowd.generation, line, going: n(q => !q.finished), made: n(q => (line ? q.crossed : q.ending === 'finished')), out: n(q => q.finished && !(line ? q.crossed : q.ending === 'finished')),
+      far, who: s.findIndex(q => q.distance === far) + 1, fastest: across.length ? Math.min(...across.map(q => q.time)) : 0,
+      past: s[0].hurdles && s[0].hurdles.length ? n(q => q.hurdles.every(h => h.past)) : null };
   }
   function progressed() { if (performance.now() - savedAt > 2000) autosave(); }
 
@@ -1576,6 +1585,7 @@ globalThis.CM = { planck: globalThis.planck };
       else if ((t.flop = (t.flop || 0) + 1) < 150) t.step(); // let him finish collapsing
     }
     if (running) return;
+    watched = tally();
     // What you just watched IS the training, unless the background helpers have already moved on.
     if (!busy && crowd.training === training && crowd.generation === training.generation) {
       const results = crowd.trials.map(t => t.scorer.result());
@@ -1652,7 +1662,7 @@ globalThis.CM = { planck: globalThis.planck };
     if (view === 'best') return `Your best walker so far, from generation ${solo.of.generation}, with no harness.`;
     if (view === 'story') return '';
     const h = lead.body.help;
-    return `On screen: generation ${crowd.generation}, following No. ${crowd.trials.indexOf(lead) + 1} of 50. ` + (h > 0 ? `The orange cable is the harness, holding him ${percent(h)}.` : 'No harness, all his own work.');
+    return `Following No. ${crowd.trials.indexOf(lead) + 1}. ` + (h > 0 ? `The orange cable is the harness, holding him ${percent(h)}.` : 'No harness, all his own work.') + (crowd.skipped ? ` Since the 50 before, he has practised ${crowd.skipped} more generation${crowd.skipped > 1 ? 's' : ''} in the background.` : '');
   }
   function draw(dt) {
     const star = view === 'crowd' ? lead : view === 'story' ? race[race.length - 1].trial : solo;
@@ -1676,29 +1686,30 @@ globalThis.CM = { planck: globalThis.planck };
   /* ---------- What is happening ---------- */
   const put = (id, text) => { if ($(id).textContent !== text) $(id).textContent = text; };
   function news() {
-    const { history, generation, help, finds } = training, last = history[history.length - 1];
-    put('p-progress', `Progress: gen ${generation}`); meters();
+    const finds = training.finds.filter(f => view !== 'crowd' || f.generation <= crowd.generation), all = view === 'crowd', t = tally(), help = all ? lead.body.help : 0;
+    put('p-progress', all ? `Progress: gen ${crowd.generation}` : 'Progress'); meters();
     if ($('progress').hidden) return;
-    put('gen', `Generation ${generation}`); put('caption', caption());
-    put('latest', last ? `Best of the last 50: No. ${last.who || '?'} went ${last.best.toFixed(1)} m` + (last.ending ? `, then ${CM.Story.ENDINGS[last.ending][1]}` : '') + `. Furthest ever: ${training.record.toFixed(1)} m.` : 'Fifty random brains are having their first go.');
-    $('gauge').style.width = help * 100 + '%'; put('held', help > 0 ? `Harness ${percent(help)}` : 'Harness gone. All his own work');
-    lessons();
-    if (shownFinds === finds.length) return; shownFinds = finds.length;
+    const did = q => `${q.made} ${q.line ? 'crossed the line' : 'lasted the whole turn'}`;
+    put('gen', all ? `Generation ${crowd.generation}, on screen now` : view === 'trained' ? 'The trained dummy' : 'Your best walker'); put('caption', caption());
+    put('latest', all ? `${did(t)}, ${t.out} fell or got stuck, ${t.going} still going. Furthest: No. ${t.who}, ${t.far.toFixed(1)} m.` : solo ? `This walk: ${Math.max(0, solo.sense.hipX - solo.startX).toFixed(1)} m so far.` : '');
+    put('before', all && watched ? `The 50 before (gen ${watched.generation}): ${did(watched)}, furthest ${watched.far.toFixed(1)} m.` : '');
+    $('gauge').style.width = help * 100 + '%'; put('held', help > 0 ? `Harness ${percent(help)}` : 'No harness');
+    lessons(all && t);
+    const key = finds.length + ' ' + all; if (shownFinds === key) return; shownFinds = key;
     $('finds').replaceChildren(...finds.slice(-6).reverse().map(f => { const li = document.createElement('li'), b = document.createElement('b'); b.textContent = `Gen ${f.generation} `; li.append(b, f.text); return li; }));
   }
 
   /* What he is learning to handle, because of what you did to him. */
   const rows = {};
-  function lessons() {
+  function lessons(t) { // t: the tally of the fifty on screen, or false when only one is being watched
     const w = training.world, now = {};
     if (w.gravity !== 1) now.gravity = { name: w.gravity < 1 ? 'Weaker gravity' : 'Stronger gravity', level: 1, note: LAB.gravity.text(Math.round(w.gravity * 100)) };
     if (w.grip !== 1) now.grip = { name: w.grip < 1 ? 'A slippery floor' : 'A grippy floor', level: 1, note: LAB.grip.text(Math.round(w.grip * 100)) };
-    const { items, shove, help, coped } = training, count = k => { const n = items.filter(i => i.kind === k).length, w = k === 'box' && n > 1 ? 'boxes' : k + (n > 1 ? 's' : ''); return n ? [`${n} ${w}`] : []; };
-    const stayed = coped === undefined ? '' : (training.finish ? ` ${coped} of 50 crossed the line.` : ` ${coped} of 50 got through everything.`), wait = 'Joins in once he can walk without the harness.';
-    if (items.length) now.items = { name: [...count('box'), ...count('ball'), ...count('ramp')].join(', '), level: (coped || 0) / 50, note: stayed.trim() || 'Waiting for the first results.' };
-    if (training.finish) now.finish = { name: `Finish line at ${training.finish.toFixed(1)} m`, level: (coped || 0) / 50, note: coped === undefined ? 'Waiting for the first results.' : `${coped} of 50 crossed it.` + (training.fastest ? ` Fastest: ${training.fastest.toFixed(1)} seconds.` : '') };
-    if (shove) now.shove = { name: 'Your shoves', level: help ? 0 : shove.level, stop: true, note: help ? wait : `${Math.round(shove.level * 100)}% as hard as you.` + (items.length ? '' : stayed.replace('got through everything', 'stayed up')) };
-    const last = training.history[training.history.length - 1]; for (const k of ['gravity', 'grip']) if (now[k] && last && last.stayed !== undefined) now[k].note += `, ${last.stayed} of 50 stayed up`;
+    const { items, shove } = training, help = lead.body.help, count = k => { const n = items.filter(i => i.kind === k).length, w = k === 'box' && n > 1 ? 'boxes' : k + (n > 1 ? 's' : ''); return n ? [`${n} ${w}`] : []; };
+    const alone = 'Press "Watch all 50" to see how many manage it.', up = t && !t.line ? t.made : 0;
+    if (items.length) { const n = t && (t.past === null ? t.made : t.past); now.items = { name: [...count('box'), ...count('ball'), ...count('ramp')].join(', '), level: (n || 0) / 50, note: t ? `${n} of 50 got past ${items.length > 1 ? 'them all' : 'it'}.` : alone }; }
+    if (training.finish) now.finish = { name: `Finish line at ${training.finish.toFixed(1)} m`, level: t ? t.made / 50 : 0, note: t ? `${t.made} of 50 crossed it.` + (t.fastest ? ` Fastest: ${t.fastest.toFixed(1)} seconds.` : '') : alone };
+    if (shove) now.shove = { name: 'Your shoves', level: help ? 0 : shove.level, stop: true, note: help ? 'Joins in once he can walk without the harness.' : `${Math.round(shove.level * 100)}% as hard as you.` };
     $('lessons').hidden = !Object.keys(now).length;
     for (const k in rows) if (!now[k]) { rows[k].row.remove(); delete rows[k]; }
     for (const k in now) {
@@ -1750,7 +1761,7 @@ globalThis.CM = { planck: globalThis.planck };
   /* Everyone back to the start line, so all meet the change together. While paused the picture stays frozen: the change
      shows at once, and they line up again when you press Play. */
   function restart() {
-    crowd.shoves = []; if (!paused) return gather();
+    watched = null; crowd.shoves = []; if (!paused) return gather();
     crowd.stale = true; const b = lead.body;
     for (const p of [...b.props]) b.world.destroyBody(p.body);
     b.props.length = 0; if (b.ramps) b.ramps.length = 0;
