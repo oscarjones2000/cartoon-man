@@ -69,7 +69,7 @@
     } catch (e) { return null; }
   }
   function lineUp() { trials = training.jobs().map(j => new CM.Trial(j.genes, j.seed, challenge, j.help, false, j.coach, j.world, j.lesson, j.keep)); lead = trials[0]; }
-  function show(next) { step = next; const p = next.startsWith('pen'); $('g-pen').hidden = !p; $('g-lanes').hidden = !p; for (const s of ['guess', 'watch', 'result', 'practise']) $('g-' + s).hidden = s !== next; board(); }
+  function show(next) { step = next; replay = null; $('g-solo').hidden = true; const p = next.startsWith('pen'); $('g-pen').hidden = !p; $('g-lanes').hidden = !p; for (const s of ['guess', 'watch', 'result', 'practise']) $('g-' + s).hidden = s !== next; board(); }
   function board() {
     $('g-round').textContent = `Round ${game.round}`; $('g-gen').textContent = `Generation ${training.generation}`;
     $('g-cable').textContent = training.help > 0 ? `Harness ${Math.max(1, Math.round(training.help * 100))}%` : 'No harness';
@@ -146,21 +146,38 @@
   }
   function penText() {
     const n = picks.size, pick = step === 'pen-pick', names = [...picks].sort((a, b) => a - b).map(i => i + 1);
-    [...$('g-lanes').children].forEach((b, i) => {
-      const t = trials[i], s = t.scorer; b.disabled = !pick; b.setAttribute('aria-pressed', String(picks.has(i)));
+    [...$('g-lanes').children].forEach((lane, i) => {
+      const b = lane.children[0], t = trials[i], s = t.scorer; lane.children[1].hidden = !pick; b.disabled = !pick; b.setAttribute('aria-pressed', String(picks.has(i)));
       b.children[0].textContent = i + 1; b.children[1].textContent = pen.lanes[i].from;
       b.children[2].textContent = s.crossed ? 'Reached the flag' : t.done ? `${s.distance.toFixed(1)} m, ${ENDS[s.ending]}` : '';
     });
     $('p-head').textContent = { 'pen-ready': pen.round === 1 ? 'Eight dummies. You decide who carries on.' : 'The new eight are ready.', 'pen-run': 'Watch closely. You are the judge.', 'pen-pick': n ? `Keeping ${names.join(' and ').replace(' and ', names.length > 2 ? ', ' : ' and ')}` : 'Tap the ones worth keeping', 'pen-auto': 'The Professor is picking' }[step];
     if (step !== 'pen-auto') $('p-text').textContent = { 'pen-ready': 'The label shows who each one was made from.', 'pen-run': 'Who gets furthest? Who looks steadiest?', 'pen-pick': 'Choose 1, 2 or 3. The next eight are copies of them, with small mistakes added at random.' }[step];
     $('p-go').hidden = step === 'pen-run' || step === 'pen-auto'; $('p-go').disabled = pick && !n; $('p-go').textContent = pick ? 'Make the next eight' : 'Send them off';
+    $('p-replay').hidden = !pick;
     $('p-new').hidden = !(pick && pen.round >= 10 && pen.best < CM.Pick.FLAG - 0.05);
     $('p-auto').hidden = !(pick && pen.round >= 3); $('p-up').hidden = !(pick && isOpen(1)); $('p-up').textContent = `Go to level 2`;
   }
   for (let i = 0; i < CM.Pick.LANES; i++) {
-    const b = document.createElement('button'); b.append(document.createElement('b'), document.createElement('span'), document.createElement('i')); $('g-lanes').append(b);
+    const lane = document.createElement('div'), b = document.createElement('button'), again = document.createElement('button'); b.className = 'keep'; again.className = 'again'; again.textContent = '▶ Replay'; again.setAttribute('aria-label', `Replay number ${i + 1}`);
+    b.append(document.createElement('b'), document.createElement('span'), document.createElement('i')); lane.append(b, again); $('g-lanes').append(lane); again.onclick = () => watch(i, false);
     b.onclick = () => { if (picks.has(i)) picks.delete(i); else if (picks.size < 3) picks.add(i); penText(); };
   }
+  /* Replays. Everyone starts from the same stance, so running a brain again shows exactly the run you saw. only: one dummy, full size. */
+  let replay = null;
+  function watch(only, slow) {
+    hush(); owed = 0; replay = { only, slow, trials: (only === null ? pen.lanes : [pen.lanes[only]]).map(q => CM.Pick.trial(q.genes)) }; soloText();
+  }
+  function closeReplay() { replay = null; soloText(); }
+  function soloText() {
+    const one = !!replay && replay.only !== null; $('g-lanes').hidden = one || !step.startsWith('pen'); $('g-solo').hidden = !one; $('g-pen').hidden = one || !step.startsWith('pen'); if (!one) return;
+    const i = replay.only, s = trials[i].scorer; $('s-head').textContent = `Number ${i + 1}: ${s.crossed ? 'reached the flag' : `${s.distance.toFixed(1)} m, ${ENDS[s.ending]}`}`; $('s-text').textContent = `${pen.lanes[i].from}. This is exactly what he did.`;
+    $('s-keep').textContent = picks.has(i) ? 'Keeping him' : 'Keep him'; $('s-keep').setAttribute('aria-pressed', String(picks.has(i))); $('s-keep').disabled = !picks.has(i) && picks.size >= 3;
+  }
+  $('s-again').onclick = () => watch(replay.only, false); $('s-slow').onclick = () => watch(replay.only, true); $('s-back').onclick = () => closeReplay();
+  $('s-next').onclick = () => watch((replay.only + 1) % CM.Pick.LANES, replay.slow);
+  $('s-keep').onclick = () => { const i = replay.only; if (picks.has(i)) picks.delete(i); else if (picks.size < 3) picks.add(i); penText(); soloText(); };
+  $('p-replay').onclick = () => watch(null, false);
   function penDone() {
     const far = trials.map(t => t.scorer.distance), top = Math.max(...far), there = trials.filter(t => t.scorer.crossed).length, was = pen.best;
     const stars = PEN_STARS.filter(s => there >= s).length, won = stars > game.stars[0]; if (won) game.stars[0] = stars;
@@ -204,7 +221,8 @@
       if (far && (lead.done ? lead.flop > 90 : far.scorer.distance > lead.scorer.distance + 0.6)) lead = far;
       const n = across(), text = `${n} there, ${trials.filter(t => t.done && !t.scorer.crossed).length} down, ${trials.filter(t => !t.done).length} still going`; if ($('g-live').textContent !== text) $('g-live').textContent = text;
     }
-    if (penned) { stage.drawPens({ trials, cols: penCols(), dt, level: challenge.level, track: [-0.7, CM.Pick.FLAG + 0.7], finish: CM.Pick.FLAG }); return requestAnimationFrame(frame); }
+    if (replay) for (owed += dt * (replay.slow ? 0.3 : 1); owed >= STEP; owed -= STEP) for (const t of replay.trials) if (!t.done || (t.flop = (t.flop || 0) + 1) < (t.scorer.crossed ? 30 : 150)) t.step();
+    if (penned) { const seen = replay ? replay.trials : trials; stage.drawPens({ trials: seen, cols: seen.length === 1 ? 1 : penCols(), dt, level: challenge.level, track: [-0.7, CM.Pick.FLAG + 0.7], finish: CM.Pick.FLAG }); return requestAnimationFrame(frame); }
     const flag = LEVELS[game.level].flag, track = [-0.9, flag + 1.1], v = stage.view; // the whole track fits, so the picture never slides
     stage.draw({ trials, star: lead, ghosts: true, dt, level: challenge.level, floorPx: 46, line: { x: flag }, track, zoom: v ? Math.min(1, v.w / (track[1] - track[0]) / v.base) : 1 });
     requestAnimationFrame(frame);
@@ -231,5 +249,5 @@
   window.addEventListener('pagehide', () => { if (synth) synth.cancel(); });
   if (synth) synth.getVoices(); // some browsers only fetch the list once asked
   if (location.hash === '#sandbox') sandbox(); else door();
-  CM.playDebug = () => ({ step, training, trials, game, pen, picks: [...picks], guess, crew, open, voices: voices() });
+  CM.playDebug = () => ({ step, training, trials, game, pen, replay, picks: [...picks], guess, crew, open, voices: voices() });
 })(globalThis.CM);

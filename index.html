@@ -44,8 +44,8 @@
   .choice { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; } .choice button { width: 230px; white-space: normal; padding: 16px 20px; border-radius: 18px; background: #fff; border: 2px solid var(--ink); font-size: 21px; } .choice button span { display: block; font-size: 14px; font-weight: 500; color: var(--soft); } #d-play { background: var(--yellow); } #d-play span { color: var(--ink); }
   #play { flex-direction: column; } #g-top { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; padding: 9px 16px; background: #fff; border-bottom: 1px solid #a3a8b3; font-size: 14px; } #g-top b { font-size: 17px; } #g-stars { font-size: 23px; line-height: 1; color: #a86f00; letter-spacing: 2px; } #g-top .right { margin-left: auto; display: flex; flex-wrap: wrap; gap: 4px; } #g-top button { border: 1px solid #a3a8b3; } #g-levels { display: flex; gap: 4px; margin-right: 8px; } #g-levels button { min-width: 36px; padding: 5px; }
   .view { position: relative; flex: 1; min-height: 0; } #g-stage { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-  #g-lanes { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(4, 1fr); grid-auto-rows: 1fr; } #g-lanes button { position: relative; border: 1px solid #a3a8b3; border-radius: 0; background: none; text-align: left; white-space: normal; padding: 0; } #g-lanes button:hover:not(:disabled) { background: rgba(233,196,80,.18); } #g-lanes button[aria-pressed="true"] { background: rgba(233,196,80,.25); box-shadow: inset 0 0 0 6px #c98a00; } #g-lanes button:disabled { color: var(--ink); cursor: default; }
-  #g-lanes b, #g-lanes span, #g-lanes i { position: absolute; font-style: normal; } #g-lanes b { left: 12px; top: 6px; font-size: 24px; } #g-lanes span { left: 40px; top: 13px; font-size: 13px; font-weight: 500; color: #4d525e; } #g-lanes i { right: 10px; top: 36px; font-size: 13.5px; background: #fff; border-radius: 99px; padding: 1px 9px; } #g-lanes i:empty { display: none; } .acts { display: flex; flex-wrap: wrap; gap: 8px; } .big.plain { background: #fff; font-size: 15.5px; padding: 6px 16px; }
+  #g-lanes { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(4, 1fr); grid-auto-rows: 1fr; } #g-lanes > div { position: relative; } .again { position: absolute; right: 8px; top: 5px; min-height: 28px; padding: 2px 11px; font-size: 13px; background: #fff; border: 1px solid var(--ink); } #g-lanes .keep { position: absolute; inset: 0; width: 100%; border: 1px solid #a3a8b3; border-radius: 0; background: none; text-align: left; white-space: normal; padding: 0; } #g-lanes .keep:hover:not(:disabled) { background: rgba(233,196,80,.18); } #g-lanes .keep[aria-pressed="true"] { background: rgba(233,196,80,.25); box-shadow: inset 0 0 0 6px #c98a00; } #g-lanes .keep:disabled { color: var(--ink); cursor: default; }
+  #g-lanes b, #g-lanes span, #g-lanes i { position: absolute; font-style: normal; } #g-lanes b { left: 12px; top: 6px; font-size: 24px; } #g-lanes span { left: 40px; top: 13px; font-size: 13px; font-weight: 500; color: #4d525e; } #g-lanes i { right: 8px; top: 38px; font-size: 13.5px; background: #fff; border-radius: 99px; padding: 1px 9px; } #g-lanes i:empty { display: none; } .acts { display: flex; flex-wrap: wrap; gap: 8px; } .big.plain:not([aria-pressed="true"]) { background: #fff; } .big.plain { font-size: 15.5px; padding: 6px 16px; }
   #g-desk { display: flex; gap: 18px; align-items: stretch; padding: 12px 18px max(12px, env(safe-area-inset-bottom)); background: #fff; border-top: 2px solid var(--ink); min-height: 196px; }
   #g-talk { flex: 1.25; display: flex; gap: 12px; align-items: flex-end; min-width: 0; } #g-talk .prof-art { width: 128px; flex: none; } #g-talk .dummy-art { width: 74px; flex: none; }
   #g-bubble { flex: 1; align-self: center; border: 2px solid var(--ink); border-radius: 18px; padding: 10px 15px; min-height: 118px; position: relative; } #g-who { font-size: 13px; color: var(--soft); font-weight: 600; } #g-line { margin: 2px 0 0; font-size: 18px; line-height: 1.35; } #g-next { position: absolute; right: 8px; top: 3px; min-height: 28px; padding: 2px 10px; font-size: 13px; }
@@ -53,7 +53,7 @@
   .step { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 7px; min-width: 0; } .step h2, .step p { margin: 0; } .step h2 { font-size: 20px; line-height: 1.25; } .step p { color: var(--soft); font-size: 14.5px; }
   .guess { display: flex; align-items: center; gap: 14px; } .guess input { flex: 1; height: 34px; accent-color: #c98a00; min-width: 0; } #g-count { font-size: 34px; font-weight: 700; min-width: 48px; text-align: right; font-variant-numeric: tabular-nums; }
   .big { align-self: flex-start; background: var(--yellow); border: 2px solid var(--ink); font-size: 18px; min-height: 46px; padding: 6px 24px; border-radius: 99px; } .big:hover:not(:disabled) { background: #f2d472; } #g-pick { color: var(--ink) !important; font-weight: 600; } #g-advice { display: flex; flex-wrap: wrap; gap: 8px; } #g-advice button { border: 2px solid var(--ink); font-size: 15.5px; min-height: 44px; padding: 5px 16px; background: #fff; } #g-advice button:hover:not(:disabled) { background: var(--yellow); } #g-advice button:disabled { border-color: #a3a8b3; }
-  @media (max-width: 760px) { #g-lanes { grid-template-columns: 1fr 1fr; } #g-lanes b { font-size: 18px; left: 8px; top: 3px; } #g-lanes span { left: 26px; top: 6px; font-size: 11.5px; } #g-lanes i { top: 24px; right: 4px; font-size: 11.5px; } #g-desk { flex-direction: column; gap: 10px; padding: 10px 12px; } #g-talk, .step { flex: none; } #g-talk .prof-art { width: 82px; } #g-talk .dummy-art { width: 46px; } #g-line { font-size: 15.5px; } #g-bubble { min-height: 112px; padding: 8px 12px; } .step { min-height: 138px; } #g-top { gap: 2px 12px; padding: 7px 10px; font-size: 13px; } }
+  @media (max-width: 760px) { #g-lanes { grid-template-columns: 1fr 1fr; } #g-lanes b { font-size: 18px; left: 8px; top: 3px; } #g-lanes span { left: 26px; top: 6px; font-size: 11.5px; } #g-lanes i { top: 22px; right: 4px; font-size: 11px; } .again { top: auto; bottom: 1px; right: 4px; min-height: 24px; padding: 1px 8px; font-size: 11.5px; } #g-desk { flex-direction: column; gap: 10px; padding: 10px 12px; } #g-talk, .step { flex: none; } #g-talk .prof-art { width: 82px; } #g-talk .dummy-art { width: 46px; } #g-line { font-size: 15.5px; } #g-bubble { min-height: 112px; padding: 8px 12px; } .step { min-height: 138px; } #g-top { gap: 2px 12px; padding: 7px 10px; font-size: 13px; } }
   @media (max-width: 620px) { .over { padding: 10px 10px 0; gap: 6px; } h1 { font-size: 20px; } .title p { font-size: 13px; } .bar { font-size: 12.5px; } .bar button { padding: 4px 9px; min-height: 32px; } .tools { gap: 0; font-size: 14px; justify-content: space-around; } .tools button { padding: 8px 5px; } #scroller:has(+ #sizer:not([hidden])) { display: none; } #scroller input { width: 200px; } #sizer { gap: 5px; padding: 4px 10px; font-size: 12.5px; } #sizer input { width: 70px; } #sizer b { min-width: 0; } #zoom { right: 10px; bottom: calc(100% + 82px); } .panel { width: 100%; } }
 </style>
 </head>
@@ -141,7 +141,8 @@
   <div id="g-desk">
     <div id="g-talk"><svg class="art prof-art" viewBox="0 0 200 210" role="img" aria-label="The Professor, a crash test dummy with wild white hair, a moustache and a lab coat"><g stroke="#1c1c1e" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round"><path d="M22 208q2-48 48-54h60q46 6 48 54z" fill="#fff"/><path d="M78 154l22 26 22-26z" fill="#e9c450"/><path d="M78 154l22 26-16 16-20-38zM122 154l-22 26 16 16 20-38z" fill="#fff"/><path d="M52 92Q28 100 24 82 6 80 17 63 2 48 23 42 20 21 43 26 48 5 68 16 84-2 101 12 120-2 133 16 153 6 158 27 180 22 177 43 198 49 184 64 194 80 176 83 172 101 148 92z" fill="#fff"/><path d="M52 78q0-46 48-46t48 46v32q0 48-48 48t-48-48z" fill="#e9c450"/><path d="M62 56q12-8 24-1M114 51q12-7 24 3" fill="none" stroke="#1c1c1e" stroke-width="9"/><path d="M62 56q12-8 24-1M114 51q12-7 24 3" fill="none" stroke="#fff" stroke-width="4"/><g transform="rotate(-6 100 78)"><circle cx="78" cy="78" r="17" fill="#fff"/><circle cx="123" cy="78" r="17" fill="#fff"/><path d="M95 76q5-5 11 0M61 74l-9-4M140 74l9-4" fill="none"/></g><path d="M69 74h18M114 70h18" stroke-width="4"/><circle cx="100" cy="100" r="9" fill="#e9c450"/><path d="M91 142q9-4 18 0" fill="none"/><path class="tash" d="M100 112q-14-11-30 0-10 8-20 3 6 20 28 18 15-1 22-11 7 10 22 11 22 2 28-18-10 5-20-3-16-11-30 0z" fill="#fff"/></g><circle cx="78" cy="83" r="4.5" fill="#1c1c1e"/><circle cx="123" cy="78" r="4.5" fill="#1c1c1e"/><use href="#quarter" x="90" y="35" width="20" height="20"/><path d="M142 184h20" stroke="#1c1c1e" stroke-width="4"/><path d="M147 184v-13M155 184v-10" stroke="#2b6fd6" stroke-width="4.5" stroke-linecap="round"/></svg><div id="g-bubble"><span id="g-who"></span><button id="g-next" hidden>Next</button><p id="g-line" aria-live="polite"></p></div>
       <svg class="art dummy-art" viewBox="0 0 80 120" role="img" aria-label="Dummy"><g stroke="#1c1c1e" stroke-width="4" stroke-linejoin="round"><path d="M22 118V98q18-12 36 0v20" fill="#e9c450"/><rect x="33" y="80" width="14" height="22" fill="#2c2d33"/><rect x="12" y="14" width="56" height="70" rx="27" fill="#e9c450"/></g><circle cx="30" cy="44" r="4" fill="#1c1c1e"/><circle cx="52" cy="44" r="4" fill="#1c1c1e"/><path d="M23 35h13M45 35h13" stroke="#1c1c1e" stroke-width="3.5" stroke-linecap="round"/><g class="jaw"><path d="M31 66h20" stroke="#1c1c1e" stroke-width="4" stroke-linecap="round"/></g><use href="#quarter" x="33" y="15" width="16" height="16"/></svg></div>
-    <div class="step" id="g-pen" hidden><h2 id="p-head"></h2><p id="p-text"></p><div class="acts"><button class="big" id="p-go"></button><button class="big plain" id="p-up"></button><button class="big plain" id="p-new">Try a different dummy</button><button class="big plain" id="p-auto">Let the Professor do 25 rounds</button></div></div>
+    <div class="step" id="g-pen" hidden><h2 id="p-head"></h2><p id="p-text"></p><div class="acts"><button class="big" id="p-go"></button><button class="big plain" id="p-up"></button><button class="big plain" id="p-replay">▶ Replay all eight</button><button class="big plain" id="p-new">Try a different dummy</button><button class="big plain" id="p-auto">Let the Professor do 25 rounds</button></div></div>
+    <div class="step" id="g-solo" hidden><h2 id="s-head"></h2><p id="s-text"></p><div class="acts"><button class="big plain" id="s-keep"></button><button class="big plain" id="s-again">▶ Again</button><button class="big plain" id="s-slow">▶ Slow motion</button><button class="big plain" id="s-next">Next dummy</button><button class="big" id="s-back">Back to all eight</button></div></div>
     <div class="step" id="g-guess"><h2>How many of the 50 will reach the flag?</h2><div class="guess"><input id="g-slide" type="range" min="0" max="50" value="25" aria-label="Your guess"><span id="g-count"></span></div><p id="g-hint"></p><button class="big" id="g-go">Send them off</button></div>
     <div class="step" id="g-watch" hidden><h2 id="g-live" ></h2><p>The yellow one is in front. The grey ones are the other 49.</p></div>
     <div class="step" id="g-result" hidden><h2 id="g-made"></h2><p id="g-off"></p><p id="g-effect"></p><button class="big" id="g-up" hidden></button><p id="g-pick"></p><div id="g-advice"><button data-advice="speed">Go faster</button><button data-advice="knees">Lift your knees</button><button data-advice="upright">Stand up tall</button><button data-advice="none">Leave him alone</button></div></div>
@@ -2263,7 +2264,7 @@ globalThis.CM = { planck: globalThis.planck };
     } catch (e) { return null; }
   }
   function lineUp() { trials = training.jobs().map(j => new CM.Trial(j.genes, j.seed, challenge, j.help, false, j.coach, j.world, j.lesson, j.keep)); lead = trials[0]; }
-  function show(next) { step = next; const p = next.startsWith('pen'); $('g-pen').hidden = !p; $('g-lanes').hidden = !p; for (const s of ['guess', 'watch', 'result', 'practise']) $('g-' + s).hidden = s !== next; board(); }
+  function show(next) { step = next; replay = null; $('g-solo').hidden = true; const p = next.startsWith('pen'); $('g-pen').hidden = !p; $('g-lanes').hidden = !p; for (const s of ['guess', 'watch', 'result', 'practise']) $('g-' + s).hidden = s !== next; board(); }
   function board() {
     $('g-round').textContent = `Round ${game.round}`; $('g-gen').textContent = `Generation ${training.generation}`;
     $('g-cable').textContent = training.help > 0 ? `Harness ${Math.max(1, Math.round(training.help * 100))}%` : 'No harness';
@@ -2340,21 +2341,38 @@ globalThis.CM = { planck: globalThis.planck };
   }
   function penText() {
     const n = picks.size, pick = step === 'pen-pick', names = [...picks].sort((a, b) => a - b).map(i => i + 1);
-    [...$('g-lanes').children].forEach((b, i) => {
-      const t = trials[i], s = t.scorer; b.disabled = !pick; b.setAttribute('aria-pressed', String(picks.has(i)));
+    [...$('g-lanes').children].forEach((lane, i) => {
+      const b = lane.children[0], t = trials[i], s = t.scorer; lane.children[1].hidden = !pick; b.disabled = !pick; b.setAttribute('aria-pressed', String(picks.has(i)));
       b.children[0].textContent = i + 1; b.children[1].textContent = pen.lanes[i].from;
       b.children[2].textContent = s.crossed ? 'Reached the flag' : t.done ? `${s.distance.toFixed(1)} m, ${ENDS[s.ending]}` : '';
     });
     $('p-head').textContent = { 'pen-ready': pen.round === 1 ? 'Eight dummies. You decide who carries on.' : 'The new eight are ready.', 'pen-run': 'Watch closely. You are the judge.', 'pen-pick': n ? `Keeping ${names.join(' and ').replace(' and ', names.length > 2 ? ', ' : ' and ')}` : 'Tap the ones worth keeping', 'pen-auto': 'The Professor is picking' }[step];
     if (step !== 'pen-auto') $('p-text').textContent = { 'pen-ready': 'The label shows who each one was made from.', 'pen-run': 'Who gets furthest? Who looks steadiest?', 'pen-pick': 'Choose 1, 2 or 3. The next eight are copies of them, with small mistakes added at random.' }[step];
     $('p-go').hidden = step === 'pen-run' || step === 'pen-auto'; $('p-go').disabled = pick && !n; $('p-go').textContent = pick ? 'Make the next eight' : 'Send them off';
+    $('p-replay').hidden = !pick;
     $('p-new').hidden = !(pick && pen.round >= 10 && pen.best < CM.Pick.FLAG - 0.05);
     $('p-auto').hidden = !(pick && pen.round >= 3); $('p-up').hidden = !(pick && isOpen(1)); $('p-up').textContent = `Go to level 2`;
   }
   for (let i = 0; i < CM.Pick.LANES; i++) {
-    const b = document.createElement('button'); b.append(document.createElement('b'), document.createElement('span'), document.createElement('i')); $('g-lanes').append(b);
+    const lane = document.createElement('div'), b = document.createElement('button'), again = document.createElement('button'); b.className = 'keep'; again.className = 'again'; again.textContent = '▶ Replay'; again.setAttribute('aria-label', `Replay number ${i + 1}`);
+    b.append(document.createElement('b'), document.createElement('span'), document.createElement('i')); lane.append(b, again); $('g-lanes').append(lane); again.onclick = () => watch(i, false);
     b.onclick = () => { if (picks.has(i)) picks.delete(i); else if (picks.size < 3) picks.add(i); penText(); };
   }
+  /* Replays. Everyone starts from the same stance, so running a brain again shows exactly the run you saw. only: one dummy, full size. */
+  let replay = null;
+  function watch(only, slow) {
+    hush(); owed = 0; replay = { only, slow, trials: (only === null ? pen.lanes : [pen.lanes[only]]).map(q => CM.Pick.trial(q.genes)) }; soloText();
+  }
+  function closeReplay() { replay = null; soloText(); }
+  function soloText() {
+    const one = !!replay && replay.only !== null; $('g-lanes').hidden = one || !step.startsWith('pen'); $('g-solo').hidden = !one; $('g-pen').hidden = one || !step.startsWith('pen'); if (!one) return;
+    const i = replay.only, s = trials[i].scorer; $('s-head').textContent = `Number ${i + 1}: ${s.crossed ? 'reached the flag' : `${s.distance.toFixed(1)} m, ${ENDS[s.ending]}`}`; $('s-text').textContent = `${pen.lanes[i].from}. This is exactly what he did.`;
+    $('s-keep').textContent = picks.has(i) ? 'Keeping him' : 'Keep him'; $('s-keep').setAttribute('aria-pressed', String(picks.has(i))); $('s-keep').disabled = !picks.has(i) && picks.size >= 3;
+  }
+  $('s-again').onclick = () => watch(replay.only, false); $('s-slow').onclick = () => watch(replay.only, true); $('s-back').onclick = () => closeReplay();
+  $('s-next').onclick = () => watch((replay.only + 1) % CM.Pick.LANES, replay.slow);
+  $('s-keep').onclick = () => { const i = replay.only; if (picks.has(i)) picks.delete(i); else if (picks.size < 3) picks.add(i); penText(); soloText(); };
+  $('p-replay').onclick = () => watch(null, false);
   function penDone() {
     const far = trials.map(t => t.scorer.distance), top = Math.max(...far), there = trials.filter(t => t.scorer.crossed).length, was = pen.best;
     const stars = PEN_STARS.filter(s => there >= s).length, won = stars > game.stars[0]; if (won) game.stars[0] = stars;
@@ -2398,7 +2416,8 @@ globalThis.CM = { planck: globalThis.planck };
       if (far && (lead.done ? lead.flop > 90 : far.scorer.distance > lead.scorer.distance + 0.6)) lead = far;
       const n = across(), text = `${n} there, ${trials.filter(t => t.done && !t.scorer.crossed).length} down, ${trials.filter(t => !t.done).length} still going`; if ($('g-live').textContent !== text) $('g-live').textContent = text;
     }
-    if (penned) { stage.drawPens({ trials, cols: penCols(), dt, level: challenge.level, track: [-0.7, CM.Pick.FLAG + 0.7], finish: CM.Pick.FLAG }); return requestAnimationFrame(frame); }
+    if (replay) for (owed += dt * (replay.slow ? 0.3 : 1); owed >= STEP; owed -= STEP) for (const t of replay.trials) if (!t.done || (t.flop = (t.flop || 0) + 1) < (t.scorer.crossed ? 30 : 150)) t.step();
+    if (penned) { const seen = replay ? replay.trials : trials; stage.drawPens({ trials: seen, cols: seen.length === 1 ? 1 : penCols(), dt, level: challenge.level, track: [-0.7, CM.Pick.FLAG + 0.7], finish: CM.Pick.FLAG }); return requestAnimationFrame(frame); }
     const flag = LEVELS[game.level].flag, track = [-0.9, flag + 1.1], v = stage.view; // the whole track fits, so the picture never slides
     stage.draw({ trials, star: lead, ghosts: true, dt, level: challenge.level, floorPx: 46, line: { x: flag }, track, zoom: v ? Math.min(1, v.w / (track[1] - track[0]) / v.base) : 1 });
     requestAnimationFrame(frame);
@@ -2425,7 +2444,7 @@ globalThis.CM = { planck: globalThis.planck };
   window.addEventListener('pagehide', () => { if (synth) synth.cancel(); });
   if (synth) synth.getVoices(); // some browsers only fetch the list once asked
   if (location.hash === '#sandbox') sandbox(); else door();
-  CM.playDebug = () => ({ step, training, trials, game, pen, picks: [...picks], guess, crew, open, voices: voices() });
+  CM.playDebug = () => ({ step, training, trials, game, pen, replay, picks: [...picks], guess, crew, open, voices: voices() });
 })(globalThis.CM);
 
 </script>
