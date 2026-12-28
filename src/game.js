@@ -19,7 +19,7 @@
   function begin(saved) {
     const old = training, coach = old && old.coach, world = old && old.world; training = new CM.Training(newSeed(), challenge);
     if (saved) training.restore(saved); else if (coach) { training.coach = Object.assign({}, coach); training.world = Object.assign({}, world); training.fixed = old.fixed; training.items = old.items; training.finish = old.finish; } // the lab stays as you set it up
-    race = null; watched = null; setView('crowd'); gather(); if (saved && training.finish && stage.view) { zooms[0] = Math.max(LEAST, Math.min(zooms[0], fitZoom())); showZoom(); } showCoach(); showLab(); shownFinds = -1;
+    race = null; watched = null; habit = {}; habitWas = {}; setView('crowd'); gather(); if (saved && training.finish && stage.view) { zooms[0] = Math.max(LEAST, Math.min(zooms[0], fitZoom())); showZoom(); } showCoach(); showLab(); shownFinds = -1;
     if (fast && !paused) practise();
   }
   function gather() { // put the current generation on screen
@@ -36,6 +36,12 @@
       far, who: s.findIndex(q => q.distance === far) + 1, fastest: across.length ? Math.min(...across.map(q => q.time)) : 0,
       past: s[0].hurdles && s[0].hurdles.length ? n(q => q.hurdles.every(h => h.past)) : null };
   }
+  /* The blue Coach meters: the ten best of the fifty just watched. They move once, when a group finishes, then hold still. */
+  let habit = {}, habitWas = {};
+  function readHabits() {
+    const top = crowd.trials.map(t => t.scorer.result()).sort((a, b) => b.score - a.score).slice(0, 10);
+    for (const k of SLIDERS) habit[k] = top.reduce((a, q) => a + q.habits[k], 0) / top.length;
+  }
   function progressed() { if (performance.now() - savedAt > 2000) autosave(); }
 
   function crowdTick() {
@@ -46,7 +52,7 @@
       else if ((t.flop = (t.flop || 0) + 1) < 150) t.step(); // let him finish collapsing
     }
     if (running) return;
-    watched = tally();
+    watched = tally(); readHabits();
     // What you just watched IS the training, unless the background helpers have already moved on.
     if (!busy && crowd.training === training && crowd.generation === training.generation) {
       const results = crowd.trials.map(t => t.scorer.result());
@@ -189,6 +195,7 @@
   const SLIDERS = Object.keys(CM.Scoring.COACH);
   function showCoach() { for (const k of SLIDERS) $('c-' + k).value = Math.round(training.coach[k] * 100); }
   for (const k of SLIDERS) $('c-' + k).onchange = () => {
+    habitWas[k] = habit[k];
     training.setCoach({ [k]: $('c-' + k).value / 100 });
     training.finds.push({ generation: training.generation, text: `You set "${$('c-' + k).labels[0].textContent.toLowerCase()}" to ${$('c-' + k).value}%` });
   };
@@ -196,9 +203,9 @@
   function meters() {
     if ($('sliders').hidden) return;
     for (const k of SLIDERS) {
-      const now = training.habits[k], was = training.was[k]; if (now === undefined) { $('m-' + k).style.width = 0; put('n-' + k, 'No reading yet'); $('w-' + k).hidden = true; continue; }
+      const now = habit[k], was = habitWas[k]; if (now === undefined) { $('m-' + k).style.width = 0; put('n-' + k, 'Shows when these 50 finish'); $('w-' + k).hidden = true; continue; }
       $('m-' + k).style.width = shareOf(now) + '%'; $('w-' + k).hidden = was === undefined; if (was !== undefined) $('w-' + k).style.left = shareOf(was) + '%';
-      put('n-' + k, `Now ${shareOf(now)}%` + (was === undefined ? '' : `, was ${shareOf(was)}%`));
+      put('n-' + k, `Last 50: ${shareOf(now)}%` + (was === undefined ? '' : `, was ${shareOf(was)}%`));
     }
   }
 

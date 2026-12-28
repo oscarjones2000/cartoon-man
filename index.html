@@ -66,7 +66,7 @@
       <div id="lessons" hidden><h2>Learning to handle</h2></div>
       <h2>Discoveries</h2><ul id="finds"></ul>
     </section>
-    <section class="panel" id="sliders" aria-label="Coach him" hidden><h2>Coach him</h2><p>What earns points. Moving forward without falling always counts. Blue is how much he does it now; the black mark is where he was when you moved the slider.</p>
+    <section class="panel" id="sliders" aria-label="Coach him" hidden><h2>Coach him</h2><p>What earns points. Moving forward without falling always counts. The slider is how much you pay him for it. Blue is how much the ten best of the last 50 on screen did it; the black mark is where that was when you moved the slider.</p>
       <label for="c-speed">Speed</label><input id="c-speed" type="range" min="0" max="100" step="5"><div class="meter"><div id="m-speed"></div><i id="w-speed" hidden></i></div><p class="now" id="n-speed"></p>
       <label for="c-upright">Staying upright</label><input id="c-upright" type="range" min="0" max="100" step="5"><div class="meter"><div id="m-upright"></div><i id="w-upright" hidden></i></div><p class="now" id="n-upright"></p>
       <label for="c-knees">Bending his knees</label><input id="c-knees" type="range" min="0" max="100" step="5"><div class="meter"><div id="m-knees"></div><i id="w-knees" hidden></i></div><p class="now" id="n-knees"></p>
@@ -1558,7 +1558,7 @@ globalThis.CM = { planck: globalThis.planck };
   function begin(saved) {
     const old = training, coach = old && old.coach, world = old && old.world; training = new CM.Training(newSeed(), challenge);
     if (saved) training.restore(saved); else if (coach) { training.coach = Object.assign({}, coach); training.world = Object.assign({}, world); training.fixed = old.fixed; training.items = old.items; training.finish = old.finish; } // the lab stays as you set it up
-    race = null; watched = null; setView('crowd'); gather(); if (saved && training.finish && stage.view) { zooms[0] = Math.max(LEAST, Math.min(zooms[0], fitZoom())); showZoom(); } showCoach(); showLab(); shownFinds = -1;
+    race = null; watched = null; habit = {}; habitWas = {}; setView('crowd'); gather(); if (saved && training.finish && stage.view) { zooms[0] = Math.max(LEAST, Math.min(zooms[0], fitZoom())); showZoom(); } showCoach(); showLab(); shownFinds = -1;
     if (fast && !paused) practise();
   }
   function gather() { // put the current generation on screen
@@ -1575,6 +1575,12 @@ globalThis.CM = { planck: globalThis.planck };
       far, who: s.findIndex(q => q.distance === far) + 1, fastest: across.length ? Math.min(...across.map(q => q.time)) : 0,
       past: s[0].hurdles && s[0].hurdles.length ? n(q => q.hurdles.every(h => h.past)) : null };
   }
+  /* The blue Coach meters: the ten best of the fifty just watched. They move once, when a group finishes, then hold still. */
+  let habit = {}, habitWas = {};
+  function readHabits() {
+    const top = crowd.trials.map(t => t.scorer.result()).sort((a, b) => b.score - a.score).slice(0, 10);
+    for (const k of SLIDERS) habit[k] = top.reduce((a, q) => a + q.habits[k], 0) / top.length;
+  }
   function progressed() { if (performance.now() - savedAt > 2000) autosave(); }
 
   function crowdTick() {
@@ -1585,7 +1591,7 @@ globalThis.CM = { planck: globalThis.planck };
       else if ((t.flop = (t.flop || 0) + 1) < 150) t.step(); // let him finish collapsing
     }
     if (running) return;
-    watched = tally();
+    watched = tally(); readHabits();
     // What you just watched IS the training, unless the background helpers have already moved on.
     if (!busy && crowd.training === training && crowd.generation === training.generation) {
       const results = crowd.trials.map(t => t.scorer.result());
@@ -1728,6 +1734,7 @@ globalThis.CM = { planck: globalThis.planck };
   const SLIDERS = Object.keys(CM.Scoring.COACH);
   function showCoach() { for (const k of SLIDERS) $('c-' + k).value = Math.round(training.coach[k] * 100); }
   for (const k of SLIDERS) $('c-' + k).onchange = () => {
+    habitWas[k] = habit[k];
     training.setCoach({ [k]: $('c-' + k).value / 100 });
     training.finds.push({ generation: training.generation, text: `You set "${$('c-' + k).labels[0].textContent.toLowerCase()}" to ${$('c-' + k).value}%` });
   };
@@ -1735,9 +1742,9 @@ globalThis.CM = { planck: globalThis.planck };
   function meters() {
     if ($('sliders').hidden) return;
     for (const k of SLIDERS) {
-      const now = training.habits[k], was = training.was[k]; if (now === undefined) { $('m-' + k).style.width = 0; put('n-' + k, 'No reading yet'); $('w-' + k).hidden = true; continue; }
+      const now = habit[k], was = habitWas[k]; if (now === undefined) { $('m-' + k).style.width = 0; put('n-' + k, 'Shows when these 50 finish'); $('w-' + k).hidden = true; continue; }
       $('m-' + k).style.width = shareOf(now) + '%'; $('w-' + k).hidden = was === undefined; if (was !== undefined) $('w-' + k).style.left = shareOf(was) + '%';
-      put('n-' + k, `Now ${shareOf(now)}%` + (was === undefined ? '' : `, was ${shareOf(was)}%`));
+      put('n-' + k, `Last 50: ${shareOf(now)}%` + (was === undefined ? '' : `, was ${shareOf(was)}%`));
     }
   }
 
