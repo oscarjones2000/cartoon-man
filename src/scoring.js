@@ -7,6 +7,7 @@
   const RULES = {
     maxSeconds: 12,
     stallSeconds: 2.0,        // turn ends if he goes this long without a real step forward
+    startSeconds: 4.0,        // but he gets this long to take his first one
     slideAllowance: 0.4,      // metres he may travel past his last real step before ground stops counting
     fallLean: 1.0, minHipHeight: 0.55, // leaning or sinking further than this is a fall
     minAirTime: 0.1, minLift: 0.015, minStride: 0.15, maxStride: 1.4, // what counts as a real step
@@ -115,7 +116,7 @@
       for (let i = 0; i < n; i++) this.effort += s.speeds[i] * s.speeds[i] * dt / 2;
       this.ticks++;
 
-      if (!this.finished && s.time - this.progressAt > r.stallSeconds) { this.finished = true; this.reason = 'got stuck'; this.ending = 'stuck'; }
+      if (!this.finished && s.time - this.progressAt > (this.steps ? r.stallSeconds : r.startSeconds)) { this.finished = true; this.reason = 'got stuck'; this.ending = 'stuck'; }
       if (!this.finished && s.time >= Math.max(r.maxSeconds, (this.finish || 0) + 4)) { this.finished = true; this.reason = 'finished his turn'; this.ending = 'finished'; }
     }
 
