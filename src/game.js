@@ -72,7 +72,9 @@
     try {
       if (!crew) { crew = new CM.Crew(); crew.setRate(pace()); }
       while (fast && !paused) {
-        const t = training, results = await crew.run(t.jobs(), 'walk');
+        const t = training, first = await crew.run(t.jobs(), 'walk');
+        if (t !== training) continue;
+        const results = t.together(first, await crew.run(t.more(), 'walk'));
         if (t !== training) continue;
         const runs = await crew.run(t.checks(results), 'walk');
         if (t !== training) continue;

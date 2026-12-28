@@ -4,7 +4,7 @@
 (function (CM) {
   'use strict';
   const RECHECKS = 5; // fresh, unaided runs a would-be champion is judged on, so one lucky run cannot make him "the best"
-  const MOST_ITEMS = 6;
+  const MOST_ITEMS = 6, GOES = 4;
   const PATIENCE = 100; // a family still taking no more than a step or two on the full harness after this many generations gives way to a new one
   const run = (job, challenge) => new CM.Trial(job.genes, job.seed, challenge, job.help, !job.lesson || !job.lesson.items.length, job.coach, job.world, job.lesson, job.keep).run();
 
@@ -32,6 +32,18 @@
     jobs(peek) { // peek: only for showing on screen, not for learning from
       const lesson = this.course(); if (!peek) { this.lesson = lesson; this.jobRev = this.rev; }
       return this.evo.population.map(genes => ({ genes, seed: this.seed, help: this.help, coach: this.coach, keep: this.keep, world: this.world, lesson }));
+    }
+
+    /* Once a good few of them manage it, one go each is mostly luck: a wobbly brain that got away with it looks as good as
+       a steady one. So each brain gets more goes, from different starts, and is judged on all of them together. */
+    more() {
+      if (this.help > 0 || !(this.coped >= 10)) return [];
+      return Array.from({ length: GOES - 1 }, () => this.newSeed()).flatMap(seed => this.jobs(true).map(j => Object.assign(j, { seed })));
+    }
+    /* first: everyone's first go, which is what the counts and the graph show. extra: the results of more(). */
+    together(first, extra) {
+      const n = first.length, goes = 1 + extra.length / n;
+      return goes === 1 ? first : first.map((r, i) => { let sum = r.score; for (let k = i; k < extra.length; k += n) sum += extra[k].score; return Object.assign({}, r, { score: sum / goes }); });
     }
 
     /* The generation's top man has to repeat it, always WITHOUT the harness, before he can be called the best. */
@@ -132,7 +144,7 @@
       this.seed = this.newSeed();
     }
     runGeneration() {
-      const results = this.jobs().map(j => run(j, this.challenge));
+      const first = this.jobs().map(j => run(j, this.challenge)), results = this.together(first, this.more().map(j => run(j, this.challenge)));
       this.absorb(results, this.checks(results).map(j => run(j, this.challenge)));
     }
 
