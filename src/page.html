@@ -33,10 +33,11 @@
   .key { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin: 0 3px 0 6px; }
   #tip { position: absolute; top: -8px; transform: translateX(-50%); width: 176px; text-align: center; background: var(--ink); color: #fff; font-size: 12.5px; padding: 5px 8px; border-radius: 8px; pointer-events: none; }
   /* The tools have a strip of their own below the lab, so they never cover the floor. */
+  #zoom { position: absolute; right: 14px; bottom: calc(100% + 6px); display: flex; align-items: center; background: #fff; border: 1px solid #a3a8b3; border-radius: 99px; font-size: 13px; } #zoom button { min-height: 34px; padding: 0 13px; font-size: 19px; } #zoom span { min-width: 38px; text-align: center; }
   #strip { position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); display: flex; gap: 8px; } #scroller, #sizer { display: flex; align-items: center; gap: 10px; background: #fff; border: 1px solid #a3a8b3; border-radius: 99px; padding: 4px 16px; white-space: nowrap; } #sizer input { width: 150px; margin: 0; } #scroller input { width: 260px; margin: 0; } #sizer b { min-width: 46px; }
   .tools { position: relative; display: flex; justify-content: center; gap: 4px; padding: 7px 6px max(7px, env(safe-area-inset-bottom)); background: #fff; border-top: 1px solid #a3a8b3; } .tools button { min-height: 42px; padding: 8px 16px; }
   .story .over, .story ~ .tools > :not(#unlife) { display: none; } [hidden] { display: none !important; }
-  @media (max-width: 620px) { .over { padding: 10px 10px 0; gap: 6px; } h1 { font-size: 20px; } .title p { font-size: 13px; } .bar { font-size: 12.5px; } .bar button { padding: 4px 9px; min-height: 32px; } .tools { gap: 0; font-size: 14px; justify-content: space-around; } .tools button { padding: 8px 5px; } #scroller:has(+ #sizer:not([hidden])) { display: none; } #scroller input { width: 200px; } .panel { width: 100%; } }
+  @media (max-width: 620px) { .over { padding: 10px 10px 0; gap: 6px; } h1 { font-size: 20px; } .title p { font-size: 13px; } .bar { font-size: 12.5px; } .bar button { padding: 4px 9px; min-height: 32px; } .tools { gap: 0; font-size: 14px; justify-content: space-around; } .tools button { padding: 8px 5px; } #scroller:has(+ #sizer:not([hidden])) { display: none; } #scroller input { width: 200px; } #zoom { right: 10px; bottom: calc(100% + 82px); } .panel { width: 100%; } }
 </style>
 </head>
 <body>
@@ -95,6 +96,7 @@
   </div>
 </main>
 <nav class="tools" aria-label="Tools">
+  <div id="zoom" role="group" aria-label="Zoom"><button id="z-out" aria-label="Zoom out">−</button><span id="v-zoom">100%</span><button id="z-in" aria-label="Zoom in">+</button></div>
   <div id="strip"><div id="scroller" hidden><label for="l-along">Look along</label><input id="l-along" type="range" min="0" max="15" step="0.05"></div><div id="sizer" hidden><label for="l-size">Box size</label><input id="l-size" type="range" min="5" max="60" step="1" value="20"><b id="v-size"></b></div></div>
   <button id="t-grab" aria-pressed="true">Grab</button>
   <button id="t-push" aria-pressed="false">Push</button>

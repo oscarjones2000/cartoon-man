@@ -118,7 +118,7 @@
   function draw(dt) {
     const star = view === 'crowd' ? lead : view === 'story' ? race[race.length - 1].trial : solo;
     if (view === 'story') stage.drawLanes({ runners: race.map(r => ({ trial: r.trial, title: r.title, note: laneNote(r.trial) })), dt, level: challenge.level });
-    else stage.draw({ trials: crowd.trials, star, ghosts: view === 'crowd', dt, level: challenge.level, floorPx: 70, blend: paused ? 1 : Math.min(1, owed / STEP), arrow: hand && hand.arrow, hold: !!hand || (paused && looking), plans: [...(view === 'crowd' ? plans() : []), ...ghost()], line: lineNow(), zoom: setup ? 0.6 : 1 });
+    else stage.draw({ trials: crowd.trials, star, ghosts: view === 'crowd', dt, level: challenge.level, floorPx: 70, blend: paused ? 1 : Math.min(1, owed / STEP), arrow: hand && hand.arrow, hold: !!hand || (paused && looking), plans: [...(view === 'crowd' ? plans() : []), ...ghost()], line: lineNow(), zoom: zooms[setup ? 1 : 0] });
     $('scroller').hidden = !paused || view === 'story'; if (document.activeElement !== $('l-along') || hand) $('l-along').value = stage.camX;
     $('clear').disabled = !training.items.length && !training.finish; press('fixed', training.fixed);
     if (performance.now() > noteUntil) $('message').hidden = true;
@@ -219,11 +219,15 @@
   }
   const canvas = $('stage');
   function where(e) { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
+  /* Zoom: one setting for watching, one for setting up. 1 = close up, 0.25 = nearly the whole 15 metres on a laptop. */
+  const zooms = [1, 0.6];
+  function zoomTo(z) { zooms[setup ? 1 : 0] = Math.max(0.25, Math.min(1, z)); showZoom(); }
+  const zoomNow = () => zooms[setup ? 1 : 0], showZoom = () => { put('v-zoom', Math.round(zoomNow() * 100) + '%'); $('z-out').disabled = zoomNow() <= 0.25; $('z-in').disabled = zoomNow() >= 1; };
   let setup = false; // setting up a challenge: stopped, zoomed out, everyone waiting at the start line
   function setUp(on) {
     if (on) { if (view !== 'crowd') setView('crowd'); if (!paused) pause(true); gather(); setup = true; look(2.5); say('Set up your challenge. Scroll or drag to look along the floor, choose a thing below and tap to place it, drag things to move them. Then press Go.'); }
     else { setup = false; pause(false); choose('grab'); noteUntil = 0; }
-    $('setup').textContent = setup ? 'Go' : 'Set up'; press('setup', setup); $('pause').hidden = setup;
+    $('setup').textContent = setup ? 'Go' : 'Set up'; press('setup', setup); showZoom(); $('pause').hidden = setup;
   }
   let looking = false; // paused, and you have slid the view along to look at another part of the floor
   const look = x => { looking = true; stage.camX = Math.max(-1, Math.min(15, x)); };
@@ -347,10 +351,10 @@
   function say(text, bad) { $('message').hidden = false; $('message').textContent = text; $('message').className = bad ? 'bad' : ''; noteUntil = performance.now() + (bad ? 12000 : 6000); }
   function setView(next) {
     dropHand(); solo = null; looking = false;
-    if (setup && next !== 'crowd') { setup = false; $('setup').textContent = 'Set up'; press('setup', false); $('pause').hidden = false; }
+    if (setup && next !== 'crowd') { setup = false; $('setup').textContent = 'Set up'; press('setup', false); $('pause').hidden = false; showZoom(); }
     view = next; owed = 0; noteUntil = 0;
     $('crowd').textContent = view === 'crowd' ? 'Watch the best one' : 'Watch all 50'; press('trained', view === 'trained'); press('life', view === 'story');
-    $('lab').classList.toggle('story', view === 'story'); $('unlife').hidden = view !== 'story'; $('sizer').hidden = view === 'story' || tool !== 'box';
+    $('lab').classList.toggle('story', view === 'story'); $('unlife').hidden = view !== 'story'; $('sizer').hidden = view === 'story' || tool !== 'box'; $('zoom').hidden = view === 'story';
     if (view === 'best' || view === 'trained') startSolo();
     if (view === 'story') startRace();
   }
@@ -359,7 +363,10 @@
   $('trained').hidden = !builtIn;
   $('setup').onclick = () => setUp(!setup);
   $('l-along').oninput = () => look(+$('l-along').value);
-  canvas.addEventListener('wheel', e => { if (!paused || view === 'story' || !stage.view) return; e.preventDefault(); look(stage.camX + (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) * (e.deltaMode ? 20 : 1) / stage.view.scale); }, { passive: false });
+  $('z-out').onclick = () => zoomTo(zoomNow() / 1.25); $('z-in').onclick = () => zoomTo(zoomNow() * 1.25); showZoom();
+  let pinch = 1; // Safari reports a trackpad pinch in its own way
+  canvas.addEventListener('gesturestart', e => { e.preventDefault(); pinch = zoomNow(); }); canvas.addEventListener('gesturechange', e => { e.preventDefault(); if (view !== 'story') zoomTo(pinch * e.scale); });
+  canvas.addEventListener('wheel', e => { if (view === 'story' || !stage.view) return; e.preventDefault(); const lines = e.deltaMode ? 20 : 1; if (e.ctrlKey || !paused) return zoomTo(zoomNow() * Math.exp(-e.deltaY * lines * (e.ctrlKey ? 0.01 : 0.0015))); look(stage.camX + (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) * lines / stage.view.scale); }, { passive: false });
   $('pause').onclick = () => (setup ? setUp(false) : pause(!paused));
   function pause(on) { paused = on; looking = false; if (paused) say('Paused. You can still add, move and remove things. Scroll or drag the background to look further along.'); if (!paused) { dropHand(); if (crowd.stale) gather(); } $('pause').textContent = paused ? 'Play' : 'Pause'; press('pause', paused); if (fast && !paused) practise(); };
   $('fixed').onclick = () => { training.setFixed(!training.fixed); if (view === 'crowd') restart(); else startSolo(); };
